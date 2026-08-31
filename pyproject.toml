@@ -1,0 +1,14 @@
+[project]
+name = "soscope"
+version = "1.0.0"
+description = "JaCoCo code coverage analysis dashboard for IS-95270"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "lxml>=4.9.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+]

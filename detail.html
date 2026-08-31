@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coverage Detail</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-main: #0a0a0a;
+            --bg-card: #141414;
+            --bg-hover: #1f1f1f;
+            --border: #262626;
+            --primary: #dc2626;
+            --primary-hover: #b91c1c;
+            --text-primary: #fafafa;
+            --text-secondary: #a3a3a3;
+            --text-muted: #525252;
+            --status-good: #22c55e;
+            --status-medium: #a3a3a3;
+            --status-danger: #dc2626;
+            --header-title-color: #ffffff;
+        }
+
+        [data-theme="light"] {
+            --bg-main: #fafafa;
+            --bg-card: #ffffff;
+            --bg-hover: #f5f5f5;
+            --border: #e5e5e5;
+            --text-primary: #171717;
+            --text-secondary: #525252;
+            --text-muted: #a3a3a3;
+            --header-title-color: #171717;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-main);
+            color: var(--text-primary);
+            line-height: 1.6;
+            padding: 32px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            margin-bottom: 24px;
+            transition: color 0.2s;
+        }
+
+        .back-link:hover { color: var(--text-primary); }
+
+        .header-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .header-top h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--header-title-color);
+        }
+
+        .header-meta {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            background: var(--primary);
+            color: #ffffff;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge.module { background: #2563eb; }
+        .badge.package { background: #7c3aed; }
+
+        .theme-toggle {
+            background: var(--bg-hover);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .theme-toggle:hover { border-color: var(--text-secondary); }
+
+        .theme-icon-sun { color: #ffffff; }
+        .theme-icon-moon { color: #171717; }
+
+        [data-theme="dark"] .theme-icon-sun { display: inline; }
+        [data-theme="dark"] .theme-icon-moon { display: none; }
+        [data-theme="light"] .theme-icon-sun { display: none; }
+        [data-theme="light"] .theme-icon-moon { display: inline; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .stat-card .label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .stat-card .value {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        .stat-card .sub {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .stat-card.good .value { color: var(--status-good); }
+        .stat-card.medium .value { color: var(--status-medium); }
+        .stat-card.danger .value { color: var(--status-danger); }
+
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .chart-card h2 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .table-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .table-card h2 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            text-align: left;
+            padding: 12px 16px;
+            border-bottom: 2px solid var(--border);
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+
+        tr:hover { background: var(--bg-hover); }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .progress-bar-fill.good { background: var(--status-good); }
+        .progress-bar-fill.medium { background: var(--status-medium); }
+        .progress-bar-fill.danger { background: var(--status-danger); }
+
+        .coverage-value {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .coverage-value.good { color: var(--status-good); }
+        .coverage-value.medium { color: var(--status-medium); }
+        .coverage-value.danger { color: var(--status-danger); }
+
+        .pkg-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .pkg-item {
+            display: grid;
+            grid-template-columns: 1fr 120px 120px;
+            align-items: center;
+            gap: 16px;
+            padding: 12px 16px;
+            background: var(--bg-hover);
+            border-radius: 8px;
+            text-decoration: none;
+            color: var(--text-primary);
+            transition: background 0.2s;
+        }
+
+        .pkg-item:hover { background: var(--border); }
+
+        .pkg-name {
+            font-weight: 500;
+            font-size: 0.9rem;
+            word-break: break-all;
+        }
+
+        .pkg-coverage {
+            text-align: right;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 48px;
+            color: var(--text-muted);
+        }
+
+        .error {
+            text-align: center;
+            padding: 48px;
+            color: var(--status-danger);
+        }
+
+        @media (max-width: 768px) {
+            body { padding: 16px; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .pkg-item { grid-template-columns: 1fr; gap: 8px; }
+            .pkg-coverage { text-align: left; }
+        }
+    </style>
+</head>
+<body>
+    <a href="dashboard.html" class="back-link">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M10 12L6 8l4-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Back to Dashboard
+    </a>
+
+    <div class="header-top">
+        <div>
+            <h1 id="pageTitle">Loading...</h1>
+            <div class="header-meta">
+                <span class="badge" id="typeBadge"></span>
+                <span id="breadcrumb"></span>
+            </div>
+        </div>
+        <button class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark theme">
+            <span class="theme-icon-sun">&#9788;</span>
+            <span class="theme-icon-moon">&#9790;</span>
+        </button>
+    </div>
+
+    <div class="stats-grid" id="statsGrid">
+        <div class="loading">Loading coverage data...</div>
+    </div>
+
+    <div class="chart-card">
+        <h2>Coverage Evolution (Last 20 Builds)</h2>
+        <div class="chart-container">
+            <canvas id="evolutionChart"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-card">
+        <h2>Line vs Branch Coverage Trend</h2>
+        <div class="chart-container">
+            <canvas id="trendChart"></canvas>
+        </div>
+    </div>
+
+    <div class="table-card" id="packagesSection" style="display: none;">
+        <h2>Packages</h2>
+        <div class="pkg-list" id="packagesList"></div>
+    </div>
+
+    <div class="table-card" id="methodsSection" style="display: none;">
+        <h2>Methods</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Class</th>
+                    <th>Method</th>
+                    <th>Line %</th>
+                    <th>Lines</th>
+                    <th>Branch %</th>
+                    <th>Branches</th>
+                </tr>
+            </thead>
+            <tbody id="methodsTableBody"></tbody>
+        </table>
+    </div>
+
+    <script>
+        let lineChart, trendChart;
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('theme', next);
+            updateChartColors();
+        }
+
+        function getThemeColors() {
+            const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+            return {
+                good: isDark ? 'rgba(255, 255, 255, 0.85)' : 'rgba(0, 0, 0, 0.8)',
+                medium: isDark ? 'rgba(163, 163, 163, 0.85)' : 'rgba(163, 163, 163, 0.8)',
+                danger: 'rgba(220, 38, 38, 0.85)',
+                grid: isDark ? 'rgba(38, 38, 38, 0.5)' : 'rgba(0, 0, 0, 0.06)',
+                label: isDark ? '#a3a3a3' : '#525252',
+                lineBorder: isDark ? 'rgba(255, 255, 255, 0.9)' : 'rgba(0, 0, 0, 0.8)',
+                lineFill: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)',
+                branchBorder: 'rgba(220, 38, 38, 0.9)',
+                branchFill: 'rgba(220, 38, 38, 0.08)',
+            };
+        }
+
+        function updateChartColors() {
+            if (!lineChart && !trendChart) return;
+            const c = getThemeColors();
+
+            if (lineChart) {
+                lineChart.data.datasets[0].borderColor = c.lineBorder;
+                lineChart.data.datasets[0].backgroundColor = c.lineFill;
+                lineChart.data.datasets[0].pointBackgroundColor = c.lineBorder;
+                lineChart.data.datasets[1].borderColor = c.branchBorder;
+                lineChart.data.datasets[1].backgroundColor = c.branchFill;
+                lineChart.data.datasets[1].pointBackgroundColor = c.branchBorder;
+                lineChart.options.plugins.legend.labels.color = c.label;
+                lineChart.options.scales.x.ticks.color = c.label;
+                lineChart.options.scales.y.ticks.color = c.label;
+                lineChart.options.scales.x.grid.color = c.grid;
+                lineChart.options.scales.y.grid.color = c.grid;
+                lineChart.update();
+            }
+
+            if (trendChart) {
+                trendChart.data.datasets.forEach((ds, i) => {
+                    if (i === 0) {
+                        ds.borderColor = c.lineBorder;
+                        ds.backgroundColor = c.lineFill;
+                    } else {
+                        ds.borderColor = c.branchBorder;
+                        ds.backgroundColor = c.branchFill;
+                    }
+                });
+                trendChart.options.plugins.legend.labels.color = c.label;
+                trendChart.options.scales.x.ticks.color = c.label;
+                trendChart.options.scales.y.ticks.color = c.label;
+                trendChart.options.scales.x.grid.color = c.grid;
+                trendChart.options.scales.y.grid.color = c.grid;
+                trendChart.update();
+            }
+        }
+
+        function getCoverageClass(value) {
+            if (value >= 80) return 'good';
+            if (value >= 60) return 'medium';
+            return 'danger';
+        }
+
+        function getStatusClass(value) {
+            if (value >= 80) return 'good';
+            if (value >= 60) return 'medium';
+            return 'danger';
+        }
+
+        function taux(c, m) {
+            const total = c + m;
+            return total > 0 ? Math.round(100 * c / total * 100) / 100 : 0;
+        }
+
+        function covPct(covered, missed) {
+            if (covered + missed === 0) return 'N/A';
+            return taux(covered, missed) + '%';
+        }
+
+        function covClass(covered, missed) {
+            if (covered + missed === 0) return '';
+            return getStatusClass(taux(covered, missed));
+        }
+
+        function covBar(covered, missed) {
+            if (covered + missed === 0) return '';
+            return `width: ${taux(covered, missed)}%`;
+        }
+
+        function covCounts(covered, missed) {
+            if (covered + missed === 0) return '-';
+            return `${covered.toLocaleString()} / ${(covered + missed).toLocaleString()}`;
+        }
+
+        function renderStats(data, type) {
+            const grid = document.getElementById('statsGrid');
+            const pkg = data.package || data.module;
+            const lc = pkg.line_coverage;
+            const bc = pkg.branch_coverage;
+
+            let html = `
+                <div class="stat-card ${getStatusClass(lc)}">
+                    <div class="label">Line Coverage</div>
+                    <div class="value">${lc}%</div>
+                    <div class="sub">${pkg.line_covered} / ${pkg.line_covered + pkg.line_missed} lines</div>
+                </div>
+                <div class="stat-card ${covClass(pkg.branch_covered, pkg.branch_missed)}">
+                    <div class="label">Branch Coverage</div>
+                    <div class="value">${covPct(pkg.branch_covered, pkg.branch_missed)}</div>
+                    <div class="sub">${covCounts(pkg.branch_covered, pkg.branch_missed)} branches</div>
+                </div>
+            `;
+
+            if (type === 'module') {
+                html += `
+                    <div class="stat-card ${getStatusClass(pkg.instruction_coverage || 0)}">
+                        <div class="label">Instruction Coverage</div>
+                        <div class="value">${pkg.instruction_coverage || 0}%</div>
+                    </div>
+                    <div class="stat-card ${getStatusClass(pkg.complexity_coverage || 0)}">
+                        <div class="label">Complexity Coverage</div>
+                        <div class="value">${pkg.complexity_coverage || 0}%</div>
+                    </div>
+                `;
+            }
+
+            if (type === 'module' && pkg.packages) {
+                html += `
+                    <div class="stat-card">
+                        <div class="label">Total Packages</div>
+                        <div class="value">${pkg.packages.length}</div>
+                    </div>
+                `;
+            }
+
+            if (type === 'package' && pkg.methods) {
+                html += `
+                    <div class="stat-card">
+                        <div class="label">Total Methods</div>
+                        <div class="value">${pkg.methods.length}</div>
+                    </div>
+                `;
+            }
+
+            grid.innerHTML = html;
+        }
+
+        function renderEvolutionChart(builds) {
+            const ctx = document.getElementById('evolutionChart').getContext('2d');
+            const c = getThemeColors();
+
+            const labels = builds.map(b => `${b.id}\n${b.date}`);
+            const lineData = builds.map(b => b.line_coverage);
+            const branchData = builds.map(b => b.branch_coverage);
+
+            lineChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Line Coverage',
+                            data: lineData,
+                            borderColor: c.lineBorder,
+                            backgroundColor: c.lineFill,
+                            fill: true,
+                            tension: 0.4,
+                            borderWidth: 2,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            pointBackgroundColor: c.lineBorder,
+                        },
+                        {
+                            label: 'Branch Coverage',
+                            data: branchData,
+                            borderColor: c.branchBorder,
+                            backgroundColor: c.branchFill,
+                            fill: true,
+                            tension: 0.4,
+                            borderWidth: 2,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            pointBackgroundColor: c.branchBorder,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { labels: { color: c.label, font: { weight: '600' } } },
+                        tooltip: {
+                            backgroundColor: 'rgba(0,0,0,0.8)',
+                            titleColor: '#fff',
+                            bodyColor: '#fff',
+                            callbacks: {
+                                label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y}%`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: c.label, maxRotation: 45, autoSkip: true, maxTicksLimit: 10 },
+                            grid: { color: c.grid }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { color: c.label, callback: v => v + '%' },
+                            grid: { color: c.grid }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderTrendChart(builds) {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            const c = getThemeColors();
+
+            const labels = builds.map(b => b.id);
+            const lineData = builds.map(b => b.line_coverage);
+            const branchData = builds.map(b => b.branch_coverage);
+
+            const lineDelta = lineData.map((v, i) => i > 0 ? Math.round((v - lineData[i-1]) * 100) / 100 : 0);
+            const branchDelta = branchData.map((v, i) => i > 0 ? Math.round((v - branchData[i-1]) * 100) / 100 : 0);
+
+            trendChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Line Coverage Δ',
+                            data: lineDelta,
+                            backgroundColor: lineDelta.map(v => v >= 0 ? 'rgba(34, 197, 94, 0.7)' : 'rgba(220, 38, 38, 0.7)'),
+                            borderWidth: 0,
+                            borderRadius: 3,
+                        },
+                        {
+                            label: 'Branch Coverage Δ',
+                            data: branchDelta,
+                            backgroundColor: branchDelta.map(v => v >= 0 ? 'rgba(34, 197, 94, 0.4)' : 'rgba(220, 38, 38, 0.4)'),
+                            borderWidth: 0,
+                            borderRadius: 3,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: c.label, font: { weight: '600' } } },
+                        tooltip: {
+                            backgroundColor: 'rgba(0,0,0,0.8)',
+                            titleColor: '#fff',
+                            bodyColor: '#fff',
+                            callbacks: {
+                                label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y > 0 ? '+' : ''}${ctx.parsed.y}%`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: c.label, maxRotation: 45, autoSkip: true, maxTicksLimit: 10 },
+                            grid: { color: c.grid }
+                        },
+                        y: {
+                            ticks: { color: c.label, callback: v => (v > 0 ? '+' : '') + v + '%' },
+                            grid: { color: c.grid }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderPackages(packages, moduleId) {
+            const section = document.getElementById('packagesSection');
+            const list = document.getElementById('packagesList');
+
+            if (!packages || packages.length === 0) {
+                section.style.display = 'none';
+                return;
+            }
+
+            section.style.display = 'block';
+            let html = '';
+
+            for (const pkg of packages) {
+                const safeName = pkg.name.replace(/\./g, '_');
+                const lc = pkg.line_coverage;
+
+                html += `
+                    <a href="detail.html?type=package&module=${moduleId}&package=${pkg.name}" class="pkg-item">
+                        <div class="pkg-name">${pkg.name}</div>
+                        <div class="pkg-coverage">
+                            <span class="coverage-value ${getCoverageClass(lc)}">${lc}%</span>
+                            <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">Lines</div>
+                        </div>
+                        <div class="pkg-coverage">
+                            <span class="coverage-value ${covClass(pkg.branch_covered, pkg.branch_missed)}">${covPct(pkg.branch_covered, pkg.branch_missed)}</span>
+                            <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">Branches</div>
+                        </div>
+                    </a>
+                `;
+            }
+
+            list.innerHTML = html;
+        }
+
+        function renderMethods(methods) {
+            const section = document.getElementById('methodsSection');
+            const tbody = document.getElementById('methodsTableBody');
+
+            if (!methods || methods.length === 0) {
+                section.style.display = 'none';
+                return;
+            }
+
+            section.style.display = 'block';
+            let html = '';
+
+            for (const m of methods) {
+                html += `
+                    <tr>
+                        <td style="color:var(--text-secondary);font-size:0.85rem">${m.class}</td>
+                        <td style="font-weight:500">${m.name}</td>
+                        <td>
+                            <span class="coverage-value ${covClass(m.line_covered, m.line_missed)}">${covPct(m.line_covered, m.line_missed)}</span>
+                        </td>
+                        <td>${covCounts(m.line_covered, m.line_missed)}</td>
+                        <td>
+                            <span class="coverage-value ${covClass(m.branch_covered, m.branch_missed)}">${covPct(m.branch_covered, m.branch_missed)}</span>
+                        </td>
+                        <td>${covCounts(m.branch_covered, m.branch_missed)}</td>
+                    </tr>
+                `;
+            }
+
+            tbody.innerHTML = html;
+        }
+
+        // Initialize theme
+        (function() {
+            const saved = localStorage.getItem('theme');
+            const theme = saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+
+        // Parse URL parameters
+        const params = new URLSearchParams(window.location.search);
+        const type = params.get('type') || 'module';
+        const moduleId = params.get('module');
+        const packageName = params.get('package');
+
+        if (!moduleId) {
+            document.getElementById('statsGrid').innerHTML = '<div class="error">No module specified. <a href="dashboard.html">Return to dashboard</a></div>';
+        } else {
+            let apiUrl;
+            if (type === 'package' && packageName) {
+                apiUrl = `/api/package?module=${encodeURIComponent(moduleId)}&package=${encodeURIComponent(packageName)}`;
+                document.getElementById('typeBadge').className = 'badge package';
+                document.getElementById('typeBadge').textContent = 'Package';
+                document.getElementById('breadcrumb').innerHTML = `<span style="color:var(--text-muted)">${moduleId}</span>`;
+                document.getElementById('pageTitle').textContent = packageName.split('.').pop();
+            } else {
+                apiUrl = `/api/module?id=${encodeURIComponent(moduleId)}`;
+                document.getElementById('typeBadge').className = 'badge module';
+                document.getElementById('typeBadge').textContent = 'Module';
+                document.getElementById('breadcrumb').innerHTML = '';
+                document.getElementById('pageTitle').textContent = moduleId;
+            }
+
+            fetch(apiUrl)
+                .then(r => {
+                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                    return r.json();
+                })
+                .then(data => {
+                    if (type === 'package') {
+                        document.getElementById('pageTitle').textContent = data.package.name;
+                        document.title = `${data.package.name} - Coverage Detail`;
+                        renderStats(data, 'package');
+                        renderEvolutionChart(data.historical_builds);
+                        renderTrendChart(data.historical_builds);
+                        renderMethods(data.package.methods);
+                    } else {
+                        document.getElementById('pageTitle').textContent = data.module.name;
+                        document.title = `${data.module.name} - Coverage Detail`;
+                        renderStats(data, 'module');
+                        renderEvolutionChart(data.historical_builds);
+                        renderTrendChart(data.historical_builds);
+                        renderPackages(data.module.packages, moduleId);
+                    }
+                })
+                .catch(err => {
+                    document.getElementById('statsGrid').innerHTML = `<div class="error">Failed to load data: ${err.message}<br><a href="dashboard.html">Return to dashboard</a></div>`;
+                });
+        }
+    </script>
+</body>
+</html>

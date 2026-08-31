@@ -1,0 +1,2872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOScope - Coverage Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <style>
+        :root,
+        [data-theme="dark"] {
+            --primary: #dc2626;
+            --primary-light: #ef4444;
+            --success: #ffffff;
+            --warning: #a3a3a3;
+            --danger: #dc2626;
+            --bg-dark: #000000;
+            --bg-card: #0a0a0a;
+            --bg-hover: #1a1a1a;
+            --text-primary: #ffffff;
+            --text-secondary: #a3a3a3;
+            --border: #262626;
+            --chart-grid: rgba(38, 38, 38, 0.5);
+            --chart-label: #a3a3a3;
+            --coverage-bar-bg: #1a1a1a;
+            --coverage-good: #ffffff;
+            --coverage-medium: #737373;
+            --coverage-low: #dc2626;
+            --pkg-hover: rgba(255, 255, 255, 0.03);
+            --row-hover: rgba(220, 38, 38, 0.06);
+            --expanded-bg: rgba(128, 128, 128, 0.12);
+            --method-bg: rgba(10, 10, 10, 0.6);
+            --method-border: rgba(38, 38, 38, 0.4);
+            --method-row-border: rgba(38, 38, 38, 0.25);
+            --method-row-hover: rgba(255, 255, 255, 0.02);
+            --method-name: #737373;
+            --method-empty: #525252;
+            --low-cov-row: rgba(220, 38, 38, 0.20);
+            --footer-color: #525252;
+            --text-muted: #525252;
+            --sidebar-bg: #111214;
+            --sidebar-hover: #1a1a1a;
+            --sidebar-active-bg: rgba(200, 16, 46, 0.15);
+            --sidebar-text: #a3a3a3;
+            --sidebar-text-active: #ffffff;
+            --topbar-bg: #0a0a0a;
+        }
+
+        [data-theme="light"] {
+            --primary: #dc2626;
+            --primary-light: #ef4444;
+            --success: #000000;
+            --warning: #525252;
+            --danger: #dc2626;
+            --bg-dark: #ffffff;
+            --bg-card: #fafafa;
+            --bg-hover: #f0f0f0;
+            --text-primary: #0a0a0a;
+            --text-secondary: #525252;
+            --border: #e5e5e5;
+            --chart-grid: rgba(0, 0, 0, 0.06);
+            --chart-label: #525252;
+            --coverage-bar-bg: #e5e5e5;
+            --coverage-good: #000000;
+            --coverage-medium: #a3a3a3;
+            --coverage-low: #dc2626;
+            --pkg-hover: rgba(0, 0, 0, 0.02);
+            --row-hover: rgba(220, 38, 38, 0.04);
+            --expanded-bg: rgba(128, 128, 128, 0.10);
+            --method-bg: #f5f5f5;
+            --method-border: #e5e5e5;
+            --method-row-border: rgba(0, 0, 0, 0.06);
+            --method-row-hover: rgba(0, 0, 0, 0.02);
+            --method-name: #737373;
+            --method-empty: #a3a3a3;
+            --low-cov-row: rgba(220, 38, 38, 0.12);
+            --footer-color: #a3a3a3;
+            --text-muted: #a3a3a3;
+            --sidebar-bg: #f8f9fb;
+            --sidebar-hover: #eef0f4;
+            --sidebar-active-bg: rgba(200, 16, 46, 0.08);
+            --sidebar-text: #525252;
+            --sidebar-text-active: #111214;
+            --topbar-bg: #f8f9fb;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            line-height: 1.7;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* --- Sidebar --- */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 64px;
+            height: 100vh;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--border);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.25s ease-in-out, box-shadow 0.25s ease-in-out;
+            overflow: hidden;
+        }
+
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 0;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+            justify-content: center;
+        }
+
+        .sidebar-brand:hover {
+            background: var(--sidebar-hover);
+        }
+
+        .sidebar-brand .brand-logo {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            flex-shrink: 0;
+            object-fit: cover;
+        }
+
+        .sidebar-brand .brand-text {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease-in-out;
+        }
+
+        .sidebar-footer {
+            padding: 8px;
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        .sidebar-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: none;
+            background: none;
+            color: var(--sidebar-text);
+            cursor: pointer;
+            transition: background 0.15s ease-in-out, color 0.15s ease-in-out;
+        }
+
+        .sidebar-toggle:hover {
+            background: var(--sidebar-hover);
+            color: var(--text-primary);
+        }
+
+        .sidebar-toggle svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .sidebar-nav {
+            flex: 1;
+            padding: 12px 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .sidebar-nav-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--text-muted);
+            padding: 0 16px;
+            white-space: nowrap;
+            overflow: hidden;
+            transition: opacity 0.15s ease-in-out, padding 0.15s ease-in-out, height 0.15s ease-in-out;
+            opacity: 0;
+            height: 0;
+            pointer-events: none;
+        }
+
+        .sidebar-nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 0;
+            margin: 2px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: var(--sidebar-text);
+            font-size: 0.88rem;
+            font-weight: 500;
+            transition: padding 0.25s ease-in-out, background 0.15s ease, color 0.15s ease;
+            white-space: nowrap;
+            border: none;
+            background: none;
+            width: calc(100% - 16px);
+            text-align: left;
+            text-decoration: none;
+            position: relative;
+            justify-content: center;
+        }
+
+        .sidebar-nav-item:hover {
+            background: var(--sidebar-hover);
+            color: var(--text-primary);
+        }
+
+        .sidebar-nav-item.active {
+            background: var(--sidebar-active-bg);
+            color: var(--sidebar-text-active);
+            font-weight: 600;
+        }
+
+        .sidebar-nav-item.active::before {
+            content: '';
+            position: absolute;
+            left: -8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 3px;
+            height: 24px;
+            background: #C8102E;
+            border-radius: 0 3px 3px 0;
+        }
+
+        .sidebar-nav-item svg {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+            opacity: 0.7;
+        }
+
+        .sidebar-nav-item.active svg { opacity: 1; }
+
+        .sidebar-nav-item .nav-label {
+            overflow: hidden;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease-in-out;
+        }
+
+        /* Expanded state: hamburger toggle only (no hover expand) */
+        .sidebar.pinned {
+            width: 240px;
+            box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
+        }
+
+        [data-theme="light"] .sidebar.pinned {
+            box-shadow: 4px 0 24px rgba(0, 0, 0, 0.10);
+        }
+
+        .sidebar.pinned .brand-text {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .sidebar.pinned .sidebar-nav-label {
+            opacity: 1;
+            height: auto;
+            padding: 16px 16px 8px;
+            pointer-events: auto;
+        }
+
+        .sidebar.pinned .sidebar-nav-item {
+            justify-content: flex-start;
+            padding: 10px 20px;
+        }
+
+        .sidebar.pinned .sidebar-nav-item .nav-label {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Tooltip for collapsed sidebar nav items */
+        .sidebar-tooltip {
+            position: fixed;
+            transform: translateY(-50%);
+            background: #1e1e1e;
+            color: #f0f0f0;
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            white-space: nowrap;
+            z-index: 1100;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            pointer-events: none;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+        }
+
+        /* --- Main Content Area --- */
+        .main-content {
+            margin-left: 64px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- Top Bar --- */
+        .top-bar {
+            position: sticky;
+            top: 0;
+            z-index: 500;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 32px;
+            background: var(--topbar-bg);
+            border-bottom: 1px solid var(--border);
+            height: 56px;
+            flex-shrink: 0;
+        }
+
+        .top-bar-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .top-bar-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .mobile-menu-btn {
+            display: none;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            width: 36px;
+            height: 36px;
+            cursor: pointer;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            flex-shrink: 0;
+        }
+
+        .mobile-menu-btn svg { width: 18px; height: 18px; }
+
+        .build-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 14px;
+            background: rgba(200, 16, 46, 0.12);
+            color: #C8102E;
+            border: 1px solid rgba(200, 16, 46, 0.3);
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            white-space: nowrap;
+        }
+
+        [data-theme="light"] .build-badge {
+            background: rgba(200, 16, 46, 0.08);
+        }
+
+        .theme-toggle {
+            background: var(--bg-hover);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            width: 36px;
+            height: 36px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .theme-toggle:hover { border-color: var(--text-secondary); }
+
+        .theme-icon-sun { color: #ffffff; }
+        .theme-icon-moon { color: #171717; }
+
+        [data-theme="dark"] .theme-icon-sun { display: inline; }
+        [data-theme="dark"] .theme-icon-moon { display: none; }
+        [data-theme="light"] .theme-icon-sun { display: none; }
+        [data-theme="light"] .theme-icon-moon { display: inline; }
+
+        .export-dropdown { position: relative; }
+
+        .export-btn {
+            background: var(--bg-hover);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 7px 14px;
+            color: var(--text-secondary);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .export-btn:hover { border-color: var(--text-secondary); color: var(--text-primary); }
+        .export-btn .arrow { font-size: 0.6rem; transition: transform 0.2s ease; }
+        .export-dropdown.open .export-btn .arrow { transform: rotate(180deg); }
+
+        .export-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 6px;
+            min-width: 180px;
+            z-index: 100;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .export-dropdown.open .export-menu { display: block; }
+
+        .export-menu-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            font-weight: 500;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+        }
+
+        .export-menu-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+        .export-menu-item .icon { font-size: 1rem; width: 20px; text-align: center; flex-shrink: 0; }
+
+        .export-menu-item:disabled { opacity: 0.5; cursor: not-allowed; }
+        .export-menu-item:disabled:hover { background: none; color: var(--text-secondary); }
+
+        .export-menu-divider { height: 1px; background: var(--border); margin: 4px 8px; }
+
+        /* --- Page Header --- */
+        .page-header {
+            padding: 24px 32px 0;
+        }
+
+        .page-header h1 {
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .page-header .subtitle {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            font-weight: 400;
+        }
+
+        .page-header .meta-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+
+        .page-header .timestamp {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        .page-header .exclusion-note {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-style: italic;
+        }
+
+        /* --- Main Body --- */
+        .main-body {
+            padding: 24px 32px 40px;
+            flex: 1;
+        }
+
+        /* --- Summary Grid (Compact Stat Cards) --- */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .summary-card {
+            background: var(--bg-card);
+            padding: 18px 20px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        }
+
+        .summary-card:hover {
+            border-color: #404040;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+        }
+
+        [data-theme="dark"] .summary-card {
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        [data-theme="dark"] .summary-card:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .summary-card h3 {
+            color: var(--text-secondary);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .summary-card .value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            line-height: 1.1;
+        }
+
+        .summary-card .label {
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+            margin-top: 4px;
+        }
+
+        .value.success { color: var(--text-primary); }
+        .value.warning { color: var(--text-secondary); }
+        .value.danger { color: var(--danger); }
+
+        /* --- Build Diff --- */
+        .diff-up { color: #22c55e; }
+        .diff-down { color: #f87171; }
+        .diff-neutral { color: var(--text-secondary); }
+        [data-theme="light"] .diff-up { color: #16a34a; }
+        [data-theme="light"] .diff-down { color: #dc2626; }
+
+        .diff-arrow { font-size: 0.7em; margin-right: 4px; }
+
+        .diff-pair {
+            display: flex; align-items: baseline; justify-content: center; gap: 10px;
+            font-size: 1.7rem;
+        }
+        .diff-pair .pair-arrow { color: var(--text-secondary); font-weight: 400; }
+        .diff-pair.up .pair-arrow { color: #22c55e; }
+        .diff-pair.down .pair-arrow { color: #f87171; }
+        [data-theme="light"] .diff-pair.up .pair-arrow { color: #16a34a; }
+        [data-theme="light"] .diff-pair.down .pair-arrow { color: #dc2626; }
+
+        .summary-card.diff-summary { padding: 20px 16px; }
+        .summary-card.diff-summary .value { font-size: 1.6rem; }
+        .summary-card.diff-summary.up { border-color: rgba(34, 197, 94, 0.45); }
+        .summary-card.diff-summary.down { border-color: rgba(220, 38, 38, 0.45); }
+        .summary-card.diff-summary .badge { margin-top: 8px; }
+
+        .delta-pill {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 12px; border-radius: 999px;
+            font-size: 0.85rem; font-weight: 700; white-space: nowrap;
+            border: 1px solid transparent;
+        }
+        .delta-pill.up { background: rgba(34, 197, 94, 0.13); color: #22c55e; border-color: rgba(34, 197, 94, 0.35); }
+        .delta-pill.down { background: rgba(220, 38, 38, 0.13); color: #f87171; border-color: rgba(220, 38, 38, 0.4); }
+        .delta-pill.flat { background: rgba(163, 163, 163, 0.13); color: var(--text-secondary); border-color: rgba(163, 163, 163, 0.35); }
+        [data-theme="light"] .delta-pill.up { color: #15803d; }
+        [data-theme="light"] .delta-pill.down { color: #b91c1c; }
+
+        .badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 12px; border-radius: 999px;
+            font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;
+            border: 1px solid transparent; white-space: nowrap;
+        }
+        .badge-green { background: rgba(34, 197, 94, 0.13); color: #22c55e; border-color: rgba(34, 197, 94, 0.35); }
+        .badge-red { background: rgba(220, 38, 38, 0.13); color: #f87171; border-color: rgba(220, 38, 38, 0.4); }
+        .badge-blue { background: rgba(59, 130, 246, 0.13); color: #60a5fa; border-color: rgba(59, 130, 246, 0.35); }
+        .badge-purple { background: rgba(192, 132, 252, 0.13); color: #c084fc; border-color: rgba(192, 132, 252, 0.35); }
+        .badge-gray { background: rgba(163, 163, 163, 0.13); color: var(--text-secondary); border-color: rgba(163, 163, 163, 0.35); }
+        [data-theme="light"] .badge-green { color: #15803d; }
+        [data-theme="light"] .badge-red { color: #b91c1c; }
+        [data-theme="light"] .badge-blue { color: #1d4ed8; }
+        [data-theme="light"] .badge-purple { color: #7c3aed; }
+
+        .diff-route {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            padding: 14px 18px; margin-bottom: 20px;
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 12px; font-size: 0.9rem;
+        }
+        .diff-route .route-label {
+            color: var(--text-secondary); font-size: 0.7rem;
+            text-transform: uppercase; letter-spacing: 1.2px; font-weight: 600;
+        }
+        .diff-route .chip {
+            padding: 5px 12px; border-radius: 8px; background: var(--bg-hover);
+            border: 1px solid var(--border); font-weight: 700;
+            font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        }
+        .diff-route .from-chip { border-left: 3px solid #f87171; }
+        .diff-route .to-chip { border-left: 3px solid #22c55e; }
+        [data-theme="light"] .diff-route .from-chip { border-left-color: #dc2626; }
+        [data-theme="light"] .diff-route .to-chip { border-left-color: #16a34a; }
+        .diff-route .route-arrow { color: var(--text-secondary); font-size: 1.3rem; font-weight: 400; }
+
+        .diff-card {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 12px; margin-bottom: 22px; overflow: hidden;
+        }
+        .diff-card h2 {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            font-size: 1.05rem; font-weight: 700;
+            padding: 16px 20px; margin: 0; border-bottom: 1px solid var(--border);
+        }
+        .diff-card h2 .card-title { margin-right: auto; }
+        .diff-card table { margin: 0; }
+        .diff-card .table-scroll { overflow-x: auto; max-height: 460px; overflow-y: auto; }
+
+        .mini-bar { display: flex; flex-direction: column; gap: 4px; min-width: 110px; }
+        .mini-bar .bar { display: block; height: 5px; border-radius: 999px; background: var(--coverage-bar-bg); overflow: hidden; }
+        .mini-bar .bar > span { display: block; height: 100%; border-radius: 999px; }
+
+        .diffrow-up td:first-child { border-left: 3px solid rgba(34, 197, 94, 0.8); }
+        .diffrow-down td:first-child { border-left: 3px solid rgba(248, 113, 113, 0.9); }
+        .diffrow-new td:first-child { border-left: 3px solid rgba(96, 165, 250, 0.9); }
+        .diffrow-removed td:first-child { border-left: 3px solid rgba(192, 132, 252, 0.9); }
+        .diffrow-flat td:first-child { border-left: 3px solid var(--border); }
+        .diffrow-up { background: rgba(34, 197, 94, 0.05); }
+        .diffrow-down { background: rgba(220, 38, 38, 0.06); }
+        .diffrow-new { background: rgba(59, 130, 246, 0.05); }
+        .diffrow-removed { background: rgba(192, 132, 252, 0.05); }
+        [data-theme="light"] .diffrow-up { background: rgba(34, 197, 94, 0.07); }
+        [data-theme="light"] .diffrow-down { background: rgba(220, 38, 38, 0.05); }
+
+        .diff-hint {
+            display: flex; align-items: center; gap: 10px;
+            padding: 16px 18px; color: var(--text-secondary);
+            border: 1px dashed var(--border); border-radius: 12px;
+        }
+
+        /* --- Charts --- */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+
+        .chart-card {
+            background: var(--bg-card);
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            overflow: hidden;
+        }
+
+        [data-theme="dark"] .chart-card { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
+
+        .chart-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 24px 0;
+        }
+
+        .chart-card-header h2 {
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: -0.2px;
+            color: var(--text-primary);
+        }
+
+        .chart-card-body { padding: 16px 24px 24px; }
+
+        .chart-container { position: relative; height: 340px; }
+        .full-width { grid-column: 1 / -1; }
+
+        /* --- Tables --- */
+        .table-card {
+            background: var(--bg-card);
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            margin-bottom: 32px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        }
+
+        [data-theme="dark"] .table-card { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
+
+        .table-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 24px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .table-card-header h2 {
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: -0.2px;
+        }
+
+        .table-card-body { padding: 0 24px 24px; }
+
+        table { width: 100%; border-collapse: collapse; }
+
+        th, td {
+            padding: 12px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background: var(--bg-dark);
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.72rem;
+            letter-spacing: 1px;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        tr:hover { background: var(--row-hover); }
+
+        .coverage-bar {
+            width: 100%;
+            height: 6px;
+            background: var(--coverage-bar-bg);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .coverage-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.4s ease;
+            width: 0;
+        }
+
+        .coverage-fill.good { background: var(--coverage-good); }
+        .coverage-fill.medium { background: var(--coverage-medium); }
+        .coverage-fill.low { background: var(--coverage-low); }
+
+        #detailTable, #lowCoverageTable { border-spacing: 0; }
+        #detailTable > thead > tr > th,
+        #detailTable > tbody > tr.module-row > td,
+        #lowCoverageTable > thead > tr > th,
+        #lowCoverageTable > tbody > tr > td {
+            padding: 8px 12px;
+            white-space: nowrap;
+        }
+
+        #lowCoverageTable { table-layout: fixed; width: 100%; }
+        #lowCoverageTable th:nth-child(1),
+        #lowCoverageTable td:nth-child(1) { width: 30px; }
+        #lowCoverageTable th:nth-child(2),
+        #lowCoverageTable td:nth-child(2) { width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #lowCoverageTable th:nth-child(3),
+        #lowCoverageTable td:nth-child(3),
+        #lowCoverageTable th:nth-child(4),
+        #lowCoverageTable td:nth-child(4),
+        #lowCoverageTable th:nth-child(5),
+        #lowCoverageTable td:nth-child(5),
+        #lowCoverageTable th:nth-child(6),
+        #lowCoverageTable td:nth-child(6) { width: auto; }
+        .coverage-text { font-weight: 600; font-size: 0.95rem; }
+        .low-coverage { background: var(--low-cov-row); }
+        .module-name { font-weight: 700; color: var(--text-primary); }
+        .package-name { font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace; font-size: 0.88rem; color: var(--text-secondary); }
+        .module-name a:hover,
+        .pkg-name a:hover {
+            color: var(--primary) !important;
+            border-bottom-color: var(--primary) !important;
+        }
+
+        .module-row {
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .module-row:hover { background: var(--bg-hover); }
+
+        .module-row.expanded { background: var(--expanded-bg); }
+
+        .expand-icon {
+            display: inline-block;
+            width: 20px;
+            transition: transform 0.2s ease;
+            color: var(--text-secondary);
+        }
+
+        .expand-icon.rotated { transform: rotate(90deg); }
+
+        .pkg-row {
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .pkg-row:hover { background: var(--pkg-hover); }
+
+        .pkg-row.expanded { background: var(--expanded-bg); }
+
+        .pkg-row td {
+            padding: 8px 12px;
+            white-space: nowrap;
+        }
+
+        .pkg-row td:first-child {
+            width: 1%;
+            padding-left: 32px;
+        }
+
+        .pkg-name {
+            padding-left: 4px !important;
+        }
+
+        .pkg-name {
+            color: var(--text-secondary);
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.84rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .method-row td {
+            padding: 6px 12px 6px 48px;
+            font-size: 0.82rem;
+            background: var(--method-bg);
+            border-bottom: 1px solid var(--method-row-border);
+        }
+
+        .method-row:hover td { background: var(--method-row-hover); }
+
+        .method-name {
+            color: var(--method-name);
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .method-empty {
+            color: var(--method-empty);
+            font-style: italic;
+            padding: 12px 28px;
+        }
+
+        .method-loading {
+            color: var(--text-secondary);
+            font-style: italic;
+            opacity: 0.7;
+            padding: 12px 28px;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 32px 20px;
+            color: var(--footer-color);
+            font-size: 0.8rem;
+            letter-spacing: 0.3px;
+        }
+
+        .timestamp {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 12px;
+        }
+
+        /* --- Filter Bar --- */
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            align-items: center;
+            margin-bottom: 16px;
+            padding: 14px 16px;
+            background: linear-gradient(135deg, #f8f9fb 0%, #eef0f4 100%);
+            border: 1px solid #dfe3e8;
+            border-left: 4px solid var(--primary);
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+            transition: box-shadow 0.2s ease;
+        }
+
+        [data-theme="dark"] .filter-bar {
+            background: linear-gradient(135deg, #141414 0%, #1a1a1a 100%);
+            border-color: #2a2a2a;
+            border-left-color: var(--primary);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .filter-bar:hover { box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08); }
+
+        [data-theme="dark"] .filter-bar:hover { box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4); }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.8rem;
+        }
+
+        .filter-group label {
+            font-weight: 700;
+            color: #6b7280;
+            white-space: nowrap;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .filter-group select,
+        .filter-group input[type="number"],
+        .filter-group input[type="text"] {
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 7px;
+            background: #ffffff;
+            color: var(--text-primary);
+            font-size: 0.82rem;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        [data-theme="dark"] .filter-group select,
+        [data-theme="dark"] .filter-group input[type="number"],
+        [data-theme="dark"] .filter-group input[type="text"] {
+            background: #0a0a0a;
+            border-color: #3a3a3a;
+        }
+
+        .filter-group select:focus,
+        .filter-group input[type="number"]:focus,
+        .filter-group input[type="text"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+        }
+
+        .filter-group input[type="number"] { width: 58px; }
+
+        .filter-group .search-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .filter-group .search-wrapper .search-icon {
+            position: absolute;
+            left: 10px;
+            width: 15px;
+            height: 15px;
+            color: #9ca3af;
+            pointer-events: none;
+            flex-shrink: 0;
+        }
+
+        .filter-group .search-wrapper input[type="text"] {
+            width: 260px;
+            padding-left: 32px;
+        }
+
+        .filter-group span {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            user-select: none;
+        }
+
+        .filter-count {
+            margin-top: 6px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        .filter-reset {
+            padding: 0 16px;
+            height: 36px;
+            border: 1.5px solid var(--primary);
+            border-radius: 7px;
+            background: transparent;
+            color: var(--primary);
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            margin-left: auto;
+            letter-spacing: 0.3px;
+        }
+
+        .filter-reset:hover {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+            box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
+        }
+
+        .filter-reset:active { transform: scale(0.97); }
+
+        .diff-export-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+            flex-wrap: wrap;
+        }
+
+        .diff-export-group .filter-reset { margin-left: 0; }
+
+        .diff-export-btn {
+            padding: 0 14px;
+            height: 36px;
+            border: 1.5px solid #d1d5db;
+            border-radius: 7px;
+            background: #ffffff;
+            color: #374151;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            letter-spacing: 0.3px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .diff-export-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        }
+
+        .diff-export-btn:active:not(:disabled) { transform: scale(0.97); }
+        .diff-export-btn:disabled { opacity: 0.6; cursor: default; }
+
+        [data-theme="dark"] .diff-export-btn {
+            background: #1f1f1f;
+            border-color: #3a3a3a;
+            color: #d1d5db;
+        }
+
+        [data-theme="dark"] .diff-export-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            cursor: pointer;
+        }
+
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+
+        .toggle-slider {
+            position: absolute;
+            inset: 0;
+            background: var(--border);
+            border-radius: 24px;
+            transition: background 0.3s;
+        }
+
+        .toggle-slider::before {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            left: 3px;
+            bottom: 3px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+
+        .toggle-switch input:checked + .toggle-slider { background: var(--primary); }
+        .toggle-switch input:checked + .toggle-slider::before { transform: translateX(20px); }
+
+        .section { display: none; }
+        .section.active { display: block; }
+
+        /* --- Responsive --- */
+        @media (max-width: 1024px) {
+            .sidebar {
+                transform: translateX(-100%);
+                width: 240px;
+            }
+            .sidebar.mobile-open {
+                transform: translateX(0);
+                box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
+            }
+            .sidebar.mobile-open .brand-text { opacity: 1; pointer-events: auto; }
+            .sidebar.mobile-open .sidebar-nav-label { opacity: 1; height: auto; padding: 16px 16px 8px; pointer-events: auto; }
+            .sidebar.mobile-open .sidebar-nav-item { justify-content: flex-start; padding: 10px 20px; }
+            .sidebar.mobile-open .sidebar-nav-item .nav-label { opacity: 1; pointer-events: auto; }
+            .sidebar-overlay.active { display: block; }
+            .main-content { margin-left: 0 !important; }
+            .mobile-menu-btn { display: flex; }
+        }
+
+        @media (max-width: 768px) {
+            .main-body { padding: 20px 16px; }
+            .page-header { padding: 20px 16px 0; }
+            .top-bar { padding: 10px 16px; }
+            .charts-grid { grid-template-columns: 1fr; }
+            .summary-grid { grid-template-columns: repeat(2, 1fr); }
+            .page-header h1 { font-size: 1.2rem; }
+            .summary-card .value { font-size: 1.4rem; }
+            .summary-card { padding: 14px 16px; }
+            .export-menu { right: -8px; }
+            .filter-bar {
+                gap: 12px;
+                padding: 14px 14px;
+            }
+            .filter-group .search-wrapper input[type="text"] {
+                width: 100%;
+                min-width: 180px;
+            }
+            .filter-group .search-wrapper {
+                flex: 1 1 100%;
+            }
+            .table-card-header { padding: 14px 16px; }
+            .table-card-body { padding: 0 16px 16px; }
+            .chart-card-header { padding: 14px 18px 0; }
+            .chart-card-body { padding: 12px 18px 18px; }
+        }
+
+        @media (max-width: 480px) {
+            .summary-grid { grid-template-columns: 1fr; }
+            .top-bar-left .build-badge { display: none; }
+        }
+
+        @media print {
+            .sidebar, .mobile-menu-btn, .sidebar-overlay, .filter-bar,
+            .filter-count, .sidebar-toggle, .top-bar .export-menu,
+            .top-bar .theme-toggle { display: none !important; }
+            .main-content { margin-left: 0 !important; padding: 0 !important; }
+            .section { display: block !important; page-break-inside: avoid; }
+            .section:not(.active) { display: none !important; }
+            .main-body { padding: 0 !important; }
+            .chart-card, .table-card, .summary-card {
+                break-inside: avoid; box-shadow: none; border: 1px solid #ccc;
+            }
+            body { background: white !important; color: black !important; }
+            .summary-grid { grid-template-columns: repeat(4, 1fr); }
+        }
+
+        .loading-overlay {
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; padding: 80px 20px; gap: 16px;
+        }
+        .loading-spinner {
+            width: 36px; height: 36px; border: 3px solid var(--border);
+            border-top-color: var(--primary); border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-overlay .loading-text { color: var(--text-secondary); font-size: 0.85rem; }
+
+        .breadcrumb {
+            display: flex; align-items: center; gap: 6px; padding: 8px 0;
+            font-size: 0.8rem; color: var(--text-secondary);
+        }
+        .breadcrumb a {
+            color: var(--primary-light); text-decoration: none; cursor: pointer;
+        }
+        .breadcrumb a:hover { text-decoration: underline; }
+        .breadcrumb .sep { color: var(--text-secondary); margin: 0 2px; }
+
+        kbd {
+            display: inline-block; padding: 1px 5px; font-size: 0.7rem;
+            font-family: monospace; color: var(--text-secondary);
+            background: var(--bg-hover); border: 1px solid var(--border);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <img src="Gemini_Generated_Image_gslf5jgslf5jgslf.jpeg" alt="Logo" class="brand-logo">
+            <span class="brand-text">SOScope</span>
+        </div>
+        <nav class="sidebar-nav">
+            <div class="sidebar-nav-label">Navigation</div>
+            <button class="sidebar-nav-item active" onclick="switchSection('graphs', this)" data-section="graphs">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/></svg>
+                <span class="nav-label">Coverage Graphs <kbd>1</kbd></span>
+            </button>
+            <button class="sidebar-nav-item" onclick="switchSection('detail', this)" data-section="detail">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                <span class="nav-label">Modules &amp; Packages <kbd>2</kbd></span>
+            </button>
+            <button class="sidebar-nav-item" onclick="switchSection('low-coverage', this)" data-section="low-coverage">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span class="nav-label">Low Coverage Modules <kbd>3</kbd></span>
+            </button>
+            <button class="sidebar-nav-item" onclick="switchSection('build-diff', this)" data-section="build-diff">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+                <span class="nav-label">Build Diff <kbd>4</kbd></span>
+            </button>
+        </nav>
+        <div class="sidebar-footer">
+            <button class="sidebar-toggle" onclick="toggleSidebar()" title="Toggle sidebar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+        </div>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeMobileSidebar()"></div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <button class="mobile-menu-btn" onclick="openMobileSidebar()" title="Open menu">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <div class="top-bar-left">
+                <span class="build-badge">Summer 2026</span>
+            </div>
+            <div class="top-bar-right">
+                <div class="export-dropdown" id="exportDropdown">
+                    <button class="export-btn" onclick="toggleExportMenu()" aria-haspopup="true" aria-expanded="false" aria-label="Export coverage data">
+                        Export <span class="arrow">&#9662;</span>
+                    </button>
+                    <div class="export-menu" role="menu">
+                        <button class="export-menu-item" role="menuitem" onclick="exportCSV()">
+                            <span class="icon">&#128196;</span> Export CSV
+                        </button>
+                        <button class="export-menu-item" role="menuitem" onclick="exportJSON()">
+                            <span class="icon">&#128190;</span> Export JSON
+                        </button>
+                        <div class="export-menu-divider"></div>
+                        <button class="export-menu-item" role="menuitem" id="exportPdfBtn" onclick="exportPDF()">
+                            <span class="icon">&#128196;</span> Export PDF
+                        </button>
+                    </div>
+                </div>
+                <button class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark theme">
+                    <span class="theme-icon-sun">&#9788;</span>
+                    <span class="theme-icon-moon">&#9790;</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1>SOScope</h1>
+            <p class="subtitle">Deep coverage insight, zero blind spots.</p>
+            <div class="meta-row">
+                <span class="timestamp">Last updated: <span id="lastUpdate"></span></span>
+                <span class="exclusion-note">Effective coverage excludes: interfaces, abstract classes, constants, generated code, inner classes</span>
+            </div>
+        </div>
+
+        <!-- Main Body -->
+        <div class="main-body">
+            <div class="loading-overlay" id="loadingOverlay">
+                <div class="loading-spinner"></div>
+                <div class="loading-text">Loading coverage data...</div>
+            </div>
+            <div id="breadcrumbBar" class="breadcrumb" style="display: none;"></div>
+            <div class="summary-grid" id="summaryGrid"></div>
+
+            <div id="section-graphs" class="section active">
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h2>Line Coverage by Module</h2>
+                        </div>
+                        <div class="chart-card-body">
+                            <div class="chart-container">
+                                <canvas id="lineChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h2>Branch Coverage by Module</h2>
+                        </div>
+                        <div class="chart-card-body">
+                            <div class="chart-container">
+                                <canvas id="branchChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="chart-card full-width">
+                        <div class="chart-card-header">
+                            <h2 id="evolutionTitle">Coverage Evolution (Real Data)</h2>
+                        </div>
+                        <div class="chart-card-body">
+                            <div class="chart-container">
+                                <canvas id="evolutionChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="section-detail" class="section">
+                <div class="table-card">
+                    <div class="table-card-header">
+                        <h2>Modules &amp; Packages Detail</h2>
+                    </div>
+                    <div class="table-card-body">
+                        <div class="filter-bar">
+                            <div class="filter-group">
+                                <label>Search</label>
+                                <div class="search-wrapper">
+                                    <svg class="search-icon" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+                                    <input type="text" id="filterSearch" placeholder="Module, package, method..." oninput="debouncedApplyFilters()">
+                                </div>
+                            </div>
+                            <div class="filter-group">
+                                <label>Sort by</label>
+                                <select id="filterSort" onchange="applyFilters()">
+                                    <option value="name-asc">Name A→Z</option>
+                                    <option value="name-desc">Name Z→A</option>
+                                    <option value="line-desc" selected>Line % High→Low</option>
+                                    <option value="line-asc">Line % Low→High</option>
+                                    <option value="branch-desc">Branch % High→Low</option>
+                                    <option value="branch-asc">Branch % Low→High</option>
+                                    <option value="lines-desc">Lines High→Low</option>
+                                    <option value="lines-asc">Lines Low→High</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Line %</label>
+                                <input type="number" id="filterLineMin" min="0" max="100" placeholder="Min" onchange="applyFilters()">
+                                <span>–</span>
+                                <input type="number" id="filterLineMax" min="0" max="100" placeholder="Max" onchange="applyFilters()">
+                            </div>
+                            <div class="filter-group">
+                                <label>Branch %</label>
+                                <input type="number" id="filterBranchMin" min="0" max="100" placeholder="Min" onchange="applyFilters()">
+                                <span>–</span>
+                                <input type="number" id="filterBranchMax" min="0" max="100" placeholder="Max" onchange="applyFilters()">
+                            </div>
+                            <div class="filter-group">
+                                <label>Top</label>
+                                <select id="filterTop" onchange="applyFilters()">
+                                    <option value="0">All</option>
+                                    <option value="10">10</option>
+                                    <option value="20">20</option>
+                                    <option value="30">30</option>
+                                    <option value="50">50</option>
+                                    <option value="100">100</option>
+                                </select>
+                            </div>
+                            <button class="filter-reset" onclick="resetFilters()">Reset</button>
+                        </div>
+                        <table id="detailTable">
+                            <thead>
+                                <tr>
+                                    <th></th>
+                                    <th>Module / Package</th>
+                                    <th>Line %</th>
+                                    <th>Lines</th>
+                                    <th>Branch %</th>
+                                    <th>Branches</th>
+                                </tr>
+                            </thead>
+                            <tbody id="detailTableBody"></tbody>
+                        </table>
+                        <div id="filterCount" class="filter-count"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="section-low-coverage" class="section">
+                <div class="table-card">
+                    <div class="table-card-header">
+                        <h2>Low Coverage Modules (Below 50%)</h2>
+                    </div>
+                    <div class="table-card-body">
+                        <div class="filter-bar">
+                            <div class="filter-group">
+                                <label>Search</label>
+                                <div class="search-wrapper">
+                                    <svg class="search-icon" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+                                    <input type="text" id="lowSearch" placeholder="Module, package, method..." oninput="debouncedRenderLowCoverage()">
+                                </div>
+                            </div>
+                            <div class="filter-group">
+                                <label>Sort by</label>
+                                <select id="lowSort" onchange="renderLowCoverage()">
+                                    <option value="line-asc" selected>Line % Low→High</option>
+                                    <option value="line-desc">Line % High→Low</option>
+                                    <option value="name-asc">Name A→Z</option>
+                                    <option value="name-desc">Name Z→A</option>
+                                    <option value="branch-asc">Branch % Low→High</option>
+                                    <option value="branch-desc">Branch % High→Low</option>
+                                    <option value="lines-desc">Lines High→Low</option>
+                                    <option value="lines-asc">Lines Low→High</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Line %</label>
+                                <input type="number" id="lowLineMin" min="0" max="100" placeholder="Min" onchange="renderLowCoverage()">
+                                <span>–</span>
+                                <input type="number" id="lowLineMax" min="0" max="100" placeholder="Max" onchange="renderLowCoverage()">
+                            </div>
+                            <div class="filter-group">
+                                <label>Top</label>
+                                <select id="lowTop" onchange="renderLowCoverage()">
+                                    <option value="0">All</option>
+                                    <option value="10">10</option>
+                                    <option value="20">20</option>
+                                    <option value="30">30</option>
+                                    <option value="50">50</option>
+                                </select>
+                            </div>
+                            <button class="filter-reset" onclick="resetLowFilters()">Reset</button>
+                        </div>
+                        <table id="lowCoverageTable">
+                            <thead>
+                                <tr>
+                                    <th></th>
+                                    <th>Module</th>
+                                    <th>Line %</th>
+                                    <th>Lines</th>
+                                    <th>Branch %</th>
+                                    <th>Branches</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lowCoverageBody"></tbody>
+                        </table>
+                        <div id="lowCount" class="filter-count"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="section-build-diff" class="section">
+                <div class="table-card">
+                    <div class="table-card-header">
+                        <h2>Build-to-Build Coverage Diff</h2>
+                    </div>
+                    <div class="table-card-body">
+                        <div class="filter-bar">
+                            <div class="filter-group">
+                                <label>From</label>
+                                <select id="diffFrom" onchange="runDiff()"></select>
+                            </div>
+                            <div class="filter-group">
+                                <label>To</label>
+                                <select id="diffTo" onchange="runDiff()"></select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Top methods</label>
+                                <select id="diffTop" onchange="runDiff()">
+                                    <option value="50">50</option>
+                                    <option value="100" selected>100</option>
+                                    <option value="200">200</option>
+                                    <option value="500">500</option>
+                                </select>
+                            </div>
+                            <div class="diff-export-group">
+                                <button class="diff-export-btn" id="diffExportCsv" onclick="exportDiffCSV()">&#128196; Export CSV</button>
+                                <button class="diff-export-btn" id="diffExportPdf" onclick="exportDiffPDF()">&#128196; Export PDF</button>
+                                <button class="filter-reset" onclick="loadBuilds()">Reload builds</button>
+                            </div>
+                        </div>
+                        <div id="diffResult">
+                            <p style="color: var(--text-secondary); padding: 16px;">Select two builds to compare.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="footer">
+                <p>SOScope | Framing: selmiskander0.8@gmail.com</p>
+                <p>Parsed from JaCoCo XML reports | Generated with Python + Chart.js</p>
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        let dashboardData = null;
+        const expandedModules = new Set();
+        const expandedPackages = new Set();
+        const methodsCache = new Map();
+        const packagesCache = new Map();
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('theme', next);
+            updateChartColors();
+        }
+
+        function getThemeColors() {
+            const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+            return {
+                good: isDark ? 'rgba(255, 255, 255, 0.85)' : 'rgba(0, 0, 0, 0.8)',
+                medium: isDark ? 'rgba(163, 163, 163, 0.85)' : 'rgba(163, 163, 163, 0.8)',
+                danger: 'rgba(220, 38, 38, 0.85)',
+                grid: isDark ? 'rgba(38, 38, 38, 0.5)' : 'rgba(0, 0, 0, 0.06)',
+                label: isDark ? '#a3a3a3' : '#525252',
+                lineBorder: isDark ? 'rgba(255, 255, 255, 0.9)' : 'rgba(0, 0, 0, 0.8)',
+                lineFill: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)',
+                branchBorder: 'rgba(220, 38, 38, 0.9)',
+                branchFill: 'rgba(220, 38, 38, 0.08)',
+            };
+        }
+
+        let lineChart, branchChart, evolutionChart;
+        let searchContext = null;
+
+        function updateChartColors() {
+            if (!lineChart && !branchChart && !evolutionChart) return;
+            const c = getThemeColors();
+            if (lineChart) {
+                lineChart.data.datasets[0].backgroundColor = lineChart.data.datasets[0].backgroundColor.map((_, i) => {
+                    const val = lineChart.data.datasets[0].data[i];
+                    return val >= 80 ? c.good : val >= 60 ? c.medium : c.danger;
+                });
+                lineChart.options.scales.x.ticks.color = c.label;
+                lineChart.options.scales.y.ticks.color = c.label;
+                lineChart.options.scales.x.grid.color = c.grid;
+                lineChart.options.scales.y.grid.color = c.grid;
+                lineChart.update();
+            }
+            if (branchChart) {
+                branchChart.data.datasets[0].backgroundColor = branchChart.data.datasets[0].backgroundColor.map((_, i) => {
+                    const val = branchChart.data.datasets[0].data[i];
+                    return val >= 80 ? c.good : val >= 60 ? c.medium : c.danger;
+                });
+                branchChart.options.scales.x.ticks.color = c.label;
+                branchChart.options.scales.y.ticks.color = c.label;
+                branchChart.options.scales.x.grid.color = c.grid;
+                branchChart.options.scales.y.grid.color = c.grid;
+                branchChart.update();
+            }
+            if (evolutionChart) {
+                evolutionChart.data.datasets[0].borderColor = c.lineBorder;
+                evolutionChart.data.datasets[0].backgroundColor = c.lineFill;
+                evolutionChart.data.datasets[1].borderColor = c.branchBorder;
+                evolutionChart.data.datasets[1].backgroundColor = c.branchFill;
+                evolutionChart.options.plugins.legend.labels.color = c.label;
+                evolutionChart.options.scales.x.ticks.color = c.label;
+                evolutionChart.options.scales.y.ticks.color = c.label;
+                evolutionChart.options.scales.x.grid.color = c.grid;
+                evolutionChart.options.scales.y.grid.color = c.grid;
+                evolutionChart.update();
+            }
+        }
+
+        (function() {
+            const saved = localStorage.getItem('theme');
+            const theme = saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+
+        function switchSection(sectionId, btn) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.sidebar-nav-item').forEach(b => b.classList.remove('active'));
+            document.getElementById(`section-${sectionId}`).classList.add('active');
+            btn.classList.add('active');
+            closeMobileSidebar();
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('pinned');
+            localStorage.setItem('sidebarPinned', sidebar.classList.contains('pinned') ? '1' : '0');
+        }
+
+        (function initSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            if (localStorage.getItem('sidebarPinned') === '1') {
+                sidebar.classList.add('pinned');
+            }
+        })();
+
+        (function initSidebarTooltip() {
+            const sidebar = document.getElementById('sidebar');
+            const tip = document.createElement('div');
+            tip.className = 'sidebar-tooltip';
+            tip.style.display = 'none';
+            document.body.appendChild(tip);
+
+            sidebar.querySelectorAll('.sidebar-nav-item').forEach(item => {
+                const label = item.querySelector('.nav-label');
+                if (!label) return;
+
+                item.addEventListener('mouseenter', () => {
+                    if (sidebar.classList.contains('pinned') || sidebar.classList.contains('mobile-open')) return;
+                    const rect = item.getBoundingClientRect();
+                    tip.textContent = label.textContent;
+                    tip.style.display = 'block';
+                    tip.style.left = (rect.right + 8) + 'px';
+                    tip.style.top = (rect.top + rect.height / 2) + 'px';
+                });
+
+                item.addEventListener('mouseleave', () => {
+                    tip.style.display = 'none';
+                });
+            });
+        })();
+
+        function openMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            sidebar.classList.add('mobile-open');
+            overlay.classList.add('active');
+        }
+
+        function closeMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            sidebar.classList.remove('mobile-open');
+            overlay.classList.remove('active');
+        }
+
+        function getCoverageClass(value) {
+            if (value >= 80) return 'good';
+            if (value >= 60) return 'medium';
+            return 'low';
+        }
+
+        function taux(c, m) {
+            const total = c + m;
+            return total > 0 ? Math.round(100 * c / total * 100) / 100 : 0;
+        }
+
+        function covPct(covered, missed) {
+            if (covered + missed === 0) return 'N/A';
+            return taux(covered, missed) + '%';
+        }
+
+        function covClass(covered, missed) {
+            if (covered + missed === 0) return '';
+            return getStatusClass(taux(covered, missed));
+        }
+
+        function covCounts(covered, missed) {
+            if (covered + missed === 0) return '-';
+            return `${covered.toLocaleString()} / ${(covered + missed).toLocaleString()}`;
+        }
+
+        function shortModuleName(name) {
+            return name.replace('BSB Solife :: ', '');
+        }
+
+        function escapeHTML(s) {
+            const d = document.createElement('div');
+            d.textContent = s;
+            return d.innerHTML;
+        }
+
+        function debounce(fn, ms) {
+            let t;
+            return function(...args) { clearTimeout(t); t = setTimeout(() => fn.apply(this, args), ms); };
+        }
+
+        const debouncedApplyFilters = debounce(applyFilters, 200);
+        const debouncedRenderLowCoverage = debounce(renderLowCoverage, 200);
+
+        function updateBreadcrumb(parts) {
+            const bar = document.getElementById('breadcrumbBar');
+            if (!parts || parts.length === 0) { bar.style.display = 'none'; return; }
+            bar.style.display = 'flex';
+            bar.innerHTML = '<a onclick="clearBreadcrumb()">All Modules</a>' +
+                parts.map((p, i) => `<span class="sep">›</span><span>${escapeHTML(p)}</span>`).join('');
+        }
+
+        function clearBreadcrumb() {
+            updateBreadcrumb(null);
+            document.querySelectorAll('.module-row.expanded').forEach(r => r.querySelector('.expand-icon')?.click());
+        }
+
+        function getStatusLabel(value) {
+            if (value >= 80) return 'Good';
+            if (value >= 60) return 'Needs Improvement';
+            if (value >= 50) return 'Low';
+            return 'Critical';
+        }
+
+        function getStatusClass(value) {
+            if (value >= 80) return 'success';
+            if (value >= 60) return 'warning';
+            return 'danger';
+        }
+
+        async function toggleModuleForRow(moduleId, uid) {
+            const icon = document.getElementById(`icon-${uid}`);
+            const row = document.getElementById(`module-${uid}`);
+
+            if (expandedModules.has(uid)) {
+                expandedModules.delete(uid);
+                icon.classList.remove('rotated');
+                row.classList.remove('expanded');
+                let next = row.nextElementSibling;
+                while (next && (next.classList.contains('pkg-row') || next.classList.contains('method-row'))) {
+                    if (next.classList.contains('pkg-row')) {
+                        const id = next.id.replace('pkg-row-', '');
+                        expandedPackages.delete(id);
+                    }
+                    const toRemove = next;
+                    next = next.nextElementSibling;
+                    toRemove.remove();
+                }
+                updateBreadcrumb(null);
+            } else {
+                expandedModules.add(uid);
+                icon.classList.add('rotated');
+                row.classList.add('expanded');
+
+                const mod = dashboardData.modules.find(m => m.id === moduleId);
+                updateBreadcrumb([shortModuleName(mod ? mod.name : moduleId)]);
+
+                if (packagesCache.has(uid) && !searchContext) {
+                    row.insertAdjacentHTML('afterend', packagesCache.get(uid));
+                } else {
+                    row.insertAdjacentHTML('afterend', `<tr class="pkg-row" id="loading-${uid}"><td colspan="6" class="method-loading">Loading packages...</td></tr>`);
+                    try {
+                        const resp = await fetch(`/api/module-packages?id=${encodeURIComponent(moduleId)}`);
+                        if (!resp.ok) throw new Error('Failed to load packages');
+                        const data = await resp.json();
+                        const html = renderPackagesHtmlForRow(uid, moduleId, data.packages);
+                        packagesCache.set(uid, html);
+                        const loading = document.getElementById(`loading-${uid}`);
+                        if (loading) {
+                            loading.insertAdjacentHTML('beforebegin', html);
+                            loading.remove();
+                        }
+                    } catch (e) {
+                        const loading = document.getElementById(`loading-${uid}`);
+                        if (loading) loading.innerHTML = `<td colspan="6" class="method-empty">Error loading packages: ${escapeHTML(e.message)}</td>`;
+                    }
+                }
+            }
+        }
+
+        function renderPackagesHtmlForRow(uid, moduleId, packages) {
+            if (!packages || packages.length === 0) {
+                return '<tr class="pkg-row"><td colspan="6" class="method-empty">No packages</td></tr>';
+            }
+            let html = '';
+            const filteredPkgs = searchContext ?
+                (searchContext.byPackage.has(moduleId)
+                    ? packages.filter(p => searchContext.byPackage.get(moduleId).has(p.name))
+                    : searchContext.byMethod.has(moduleId)
+                        ? packages.filter(p => searchContext.byMethod.get(moduleId).has(p.name))
+                        : packages)
+                : packages;
+            if (filteredPkgs.length === 0) {
+                return '<tr class="pkg-row"><td colspan="6" class="method-empty">No matching packages</td></tr>';
+            }
+            for (const pkg of filteredPkgs) {
+                const pkgId = `${uid}--${pkg.name.replace(/\./g, '-')}`;
+                html += `
+                    <tr class="pkg-row ${pkg.line_coverage < 50 ? 'low-coverage' : ''}" id="pkg-row-${pkgId}" onclick="togglePackageForRow('${pkgId}', '${moduleId}')">
+                        <td><span id="pkg-icon-${pkgId}" class="expand-icon" style="font-size: 0.65rem;">&#9654;</span></td>
+                        <td class="pkg-name"><a href="detail.html?type=package&module=${escapeHTML(moduleId)}&package=${escapeHTML(pkg.name)}" onclick="event.stopPropagation()" title="${escapeHTML(pkg.name)}" style="color: inherit; text-decoration: none; border-bottom: 1px dashed var(--text-muted); padding-bottom: 1px;">${escapeHTML(pkg.name)}</a></td>
+                        <td><span class="coverage-text ${getStatusClass(pkg.line_coverage)}">${pkg.line_coverage}%</span></td>
+                        <td>${covCounts(pkg.line_covered, pkg.line_missed)}</td>
+                        <td><span class="coverage-text ${covClass(pkg.branch_covered, pkg.branch_missed)}">${covPct(pkg.branch_covered, pkg.branch_missed)}</span></td>
+                        <td>${covCounts(pkg.branch_covered, pkg.branch_missed)}</td>
+                    </tr>`;
+            }
+            return html;
+        }
+
+        async function togglePackageForRow(pkgId, moduleId) {
+            const icon = document.getElementById(`pkg-icon-${pkgId}`);
+            const row = document.getElementById(`pkg-row-${pkgId}`);
+
+            if (expandedPackages.has(pkgId)) {
+                expandedPackages.delete(pkgId);
+                icon.classList.remove('rotated');
+                row.classList.remove('expanded');
+                let next = row.nextElementSibling;
+                while (next && next.classList.contains('method-row')) {
+                    const toRemove = next;
+                    next = next.nextElementSibling;
+                    toRemove.remove();
+                }
+            } else {
+                expandedPackages.add(pkgId);
+                icon.classList.add('rotated');
+                row.classList.add('expanded');
+
+                const pkgName = pkgId.split('--').slice(1).join('.').replace(/-/g, '.');
+                const mod = dashboardData.modules.find(m => m.id === moduleId);
+                updateBreadcrumb([shortModuleName(mod ? mod.name : moduleId), pkgName]);
+
+                if (methodsCache.has(pkgId) && !searchContext) {
+                    row.insertAdjacentHTML('afterend', methodsCache.get(pkgId));
+                } else {
+                    row.insertAdjacentHTML('afterend', `<tr class="method-row" id="loading-${pkgId}"><td colspan="6" class="method-loading">Loading methods...</td></tr>`);
+                    try {
+                        const pkgName = pkgId.split('--').slice(1).join('.').replace(/-/g, '.');
+                        const resp = await fetch(`/api/package?module=${encodeURIComponent(moduleId)}&package=${encodeURIComponent(pkgName)}`);
+                        if (!resp.ok) throw new Error('Failed to load methods');
+                        const data = await resp.json();
+                        const html = renderMethodsHtml(data.package.methods);
+                        methodsCache.set(pkgId, html);
+                        const loading = document.getElementById(`loading-${pkgId}`);
+                        if (loading) {
+                            loading.insertAdjacentHTML('beforebegin', html);
+                            loading.remove();
+                        }
+                    } catch (e) {
+                        const loading = document.getElementById(`loading-${pkgId}`);
+                        if (loading) loading.innerHTML = `<td colspan="6" class="method-empty">Error loading methods: ${escapeHTML(e.message)}</td>`;
+                    }
+                }
+            }
+        }
+
+        function renderMethodsHtml(methods) {
+            if (!methods || methods.length === 0) {
+                return '<tr class="method-row"><td colspan="6" class="method-empty">No executable methods</td></tr>';
+            }
+            let html = '';
+            const filteredMethods = searchContext ? methods.filter(m => m.name.toLowerCase().includes(searchContext.term) || m.class.toLowerCase().includes(searchContext.term)) : methods;
+            if (filteredMethods.length === 0) {
+                return '<tr class="method-row"><td colspan="6" class="method-empty">No matching methods</td></tr>';
+            }
+            for (const m of filteredMethods) {
+                html += `
+                    <tr class="method-row">
+                        <td></td>
+                        <td class="method-name" title="${escapeHTML(m.class)}.${escapeHTML(m.name)}">${escapeHTML(m.class)}.${escapeHTML(m.name)}</td>
+                        <td><span class="coverage-text ${covClass(m.line_covered, m.line_missed)}">${covPct(m.line_covered, m.line_missed)}</span></td>
+                        <td>${covCounts(m.line_covered, m.line_missed)}</td>
+                        <td><span class="coverage-text ${covClass(m.branch_covered, m.branch_missed)}">${covPct(m.branch_covered, m.branch_missed)}</span></td>
+                        <td>${covCounts(m.branch_covered, m.branch_missed)}</td>
+                    </tr>`;
+            }
+            return html;
+        }
+
+        function renderSummary(data) {
+            const grid = document.getElementById('summaryGrid');
+            const summary = data.summary;
+
+            const totalPkgs = summary.total_packages || 0;
+            const effLine = summary.effective_line_coverage || summary.total_line_coverage;
+            const effBranch = summary.effective_branch_coverage || summary.total_branch_coverage;
+
+            const cards = [
+                { title: 'Effective Line Coverage', value: `${effLine}%`, label: 'Excl. untestable code', class: getStatusClass(effLine) },
+                { title: 'Effective Branch Coverage', value: `${effBranch}%`, label: 'Excl. untestable code', class: getStatusClass(effBranch) },
+                { title: 'Total Modules', value: summary.total_modules, label: 'JaCoCo reports analyzed' },
+                { title: 'Raw Line Coverage', value: `${summary.total_line_coverage}%`, label: 'All code included', class: getStatusClass(summary.total_line_coverage) },
+                { title: 'Raw Branch Coverage', value: `${summary.total_branch_coverage}%`, label: 'All code included', class: getStatusClass(summary.total_branch_coverage) },
+                { title: 'Total Packages', value: totalPkgs, label: 'Across all modules' },
+            ];
+
+            grid.innerHTML = cards.map(card => `
+                <div class="summary-card">
+                    <h3>${card.title}</h3>
+                    <div class="value ${card.class || ''}">${card.value}</div>
+                    <div class="label">${card.label}</div>
+                </div>
+            `).join('');
+        }
+
+        function renderLineChart(data) {
+            const ctx = document.getElementById('lineChart').getContext('2d');
+            const modules = data.modules.slice(0, 10);
+            const c = getThemeColors();
+
+            lineChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: modules.map(m => shortModuleName(m.name)),
+                    datasets: [{
+                        label: 'Line Coverage %',
+                        data: modules.map(m => m.line_coverage),
+                        backgroundColor: modules.map(m =>
+                            m.line_coverage >= 80 ? c.good :
+                            m.line_coverage >= 60 ? c.medium :
+                            c.danger
+                        ),
+                        borderWidth: 0,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { ticks: { color: c.label, maxRotation: 45, minRotation: 45 }, grid: { color: c.grid } },
+                        y: { beginAtZero: true, max: 100, ticks: { color: c.label, callback: v => v + '%' }, grid: { color: c.grid } }
+                    }
+                }
+            });
+        }
+
+        function renderBranchChart(data) {
+            const ctx = document.getElementById('branchChart').getContext('2d');
+            const modules = data.modules.slice(0, 10);
+            const c = getThemeColors();
+
+            branchChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: modules.map(m => shortModuleName(m.name)),
+                    datasets: [{
+                        label: 'Branch Coverage %',
+                        data: modules.map(m => m.branch_coverage),
+                        backgroundColor: modules.map(m =>
+                            m.branch_coverage >= 80 ? c.good :
+                            m.branch_coverage >= 60 ? c.medium :
+                            c.danger
+                        ),
+                        borderWidth: 0,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { ticks: { color: c.label, maxRotation: 45, minRotation: 45 }, grid: { color: c.grid } },
+                        y: { beginAtZero: true, max: 100, ticks: { color: c.label, callback: v => v + '%' }, grid: { color: c.grid } }
+                    }
+                }
+            });
+        }
+
+        function renderEvolutionChart(data) {
+            const ctx = document.getElementById('evolutionChart').getContext('2d');
+            const builds = data.historical_builds || [];
+            const c = getThemeColors();
+
+            if (evolutionChart) {
+                evolutionChart.destroy();
+                evolutionChart = null;
+            }
+
+            if (builds.length === 0) {
+                return;
+            }
+
+            const lineAvg = builds.map(b => {
+                const totalCovered = b.modules.reduce((sum, m) => sum + (m.line_covered || 0), 0);
+                const totalMissed = b.modules.reduce((sum, m) => sum + (m.line_missed || 0), 0);
+                const total = totalCovered + totalMissed;
+                return total > 0 ? Math.round(totalCovered / total * 10000) / 100 : 0;
+            });
+
+            const branchAvg = builds.map(b => {
+                const totalCovered = b.modules.reduce((sum, m) => sum + (m.branch_covered || 0), 0);
+                const totalMissed = b.modules.reduce((sum, m) => sum + (m.branch_missed || 0), 0);
+                const total = totalCovered + totalMissed;
+                return total > 0 ? Math.round(totalCovered / total * 10000) / 100 : 0;
+            });
+
+            const pointLabelPlugin = {
+                id: 'pointLabels',
+                afterDatasetsDraw(chart) {
+                    const { ctx } = chart;
+                    chart.data.datasets.forEach((dataset, i) => {
+                        const meta = chart.getDatasetMeta(i);
+                        meta.data.forEach((point, index) => {
+                            const value = dataset.data[index];
+                            if (value == null) return;
+                            ctx.save();
+                            ctx.font = '10px sans-serif';
+                            ctx.fillStyle = i === 0 ? (c.label || '#555') : (c.branchBorder || '#dc2626');
+                            ctx.textAlign = 'center';
+                            ctx.fillText(value + '%', point.x, point.y - 8);
+                            ctx.restore();
+                        });
+                    });
+                }
+            };
+
+            evolutionChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: builds.map(b => `${b.id} (${b.date})`),
+                    datasets: [
+                        {
+                            label: 'Average Line Coverage',
+                            data: lineAvg,
+                            borderColor: c.lineBorder,
+                            backgroundColor: c.lineFill,
+                            fill: true,
+                            tension: 0.4,
+                            borderWidth: 2,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#ffffff'
+                        },
+                        {
+                            label: 'Average Branch Coverage',
+                            data: branchAvg,
+                            borderColor: c.branchBorder,
+                            backgroundColor: c.branchFill,
+                            fill: true,
+                            tension: 0.4,
+                            borderWidth: 2,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#dc2626'
+                        }
+                    ]
+                },
+                plugins: [pointLabelPlugin],
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: c.label, font: { weight: '600' } } } },
+                    scales: {
+                        x: { ticks: { color: c.label, maxRotation: 45 }, grid: { color: c.grid } },
+                        y: { beginAtZero: true, max: 100, ticks: { color: c.label, callback: v => v + '%' }, grid: { color: c.grid } }
+                    }
+                }
+            });
+        }
+
+        function renderDetailTable(data) {
+            applyFilters();
+        }
+
+        function applyModuleTable(prefix, opts = {}) {
+            if (!dashboardData || !dashboardData.modules) return;
+            const tbody = document.getElementById(prefix === 'low' ? 'lowCoverageBody' : 'detailTableBody');
+            let modules = opts.preFilter ? [...dashboardData.modules].filter(opts.preFilter) : [...dashboardData.modules];
+
+            const lineMin = parseFloat(document.getElementById(`${prefix}LineMin`).value);
+            const lineMax = parseFloat(document.getElementById(`${prefix}LineMax`).value);
+            const branchMinEl = document.getElementById(`${prefix}BranchMin`);
+            const branchMaxEl = document.getElementById(`${prefix}BranchMax`);
+            const branchMin = branchMinEl ? parseFloat(branchMinEl.value) : NaN;
+            const branchMax = branchMaxEl ? parseFloat(branchMaxEl.value) : NaN;
+            const top = parseInt(document.getElementById(`${prefix}Top`).value);
+            const sort = document.getElementById(`${prefix}Sort`).value;
+            const search = (document.getElementById(`${prefix}Search`).value || '').toLowerCase().trim();
+            searchContext = null;
+
+            if (search) {
+                const byModule = new Map();
+                const byPackage = new Map();
+                const byMethod = new Map();
+                for (const m of modules) {
+                    if (m.name.toLowerCase().includes(search)) byModule.set(m.id, new Set());
+                }
+                if (dashboardData.packages) {
+                    for (const p of dashboardData.packages) {
+                        if (p.name.toLowerCase().includes(search)) {
+                            if (!byPackage.has(p.module_id)) byPackage.set(p.module_id, new Set());
+                            byPackage.get(p.module_id).add(p.name);
+                        }
+                    }
+                }
+                if (dashboardData.methods) {
+                    for (const mt of dashboardData.methods) {
+                        if (mt.name.toLowerCase().includes(search) || mt.class.toLowerCase().includes(search)) {
+                            if (!byMethod.has(mt.module_id)) byMethod.set(mt.module_id, new Set());
+                            byMethod.get(mt.module_id).add(mt.package);
+                        }
+                    }
+                }
+                const moduleIds = new Set([...byModule.keys(), ...byPackage.keys(), ...byMethod.keys()]);
+                modules = modules.filter(m => moduleIds.has(m.id));
+                searchContext = { term: search, byModule, byPackage, byMethod, matchPriorities: new Map() };
+                for (const m of modules) {
+                    if (byModule.has(m.id)) searchContext.matchPriorities.set(m.id, 0);
+                    else if (byPackage.has(m.id)) searchContext.matchPriorities.set(m.id, 1);
+                    else searchContext.matchPriorities.set(m.id, 2);
+                }
+            }
+            if (!isNaN(lineMin)) modules = modules.filter(m => m.line_coverage >= lineMin);
+            if (!isNaN(lineMax)) modules = modules.filter(m => m.line_coverage <= lineMax);
+            if (!isNaN(branchMin)) modules = modules.filter(m => m.branch_covered + m.branch_missed > 0 && taux(m.branch_covered, m.branch_missed) >= branchMin);
+            if (!isNaN(branchMax)) modules = modules.filter(m => m.branch_covered + m.branch_missed > 0 && taux(m.branch_covered, m.branch_missed) <= branchMax);
+
+            const [sortKey, sortDir] = sort.split('-');
+            modules.sort((a, b) => {
+                if (searchContext) {
+                    const pa = searchContext.matchPriorities.get(a.id), pb = searchContext.matchPriorities.get(b.id);
+                    if (pa !== pb) return pa - pb;
+                }
+                let va, vb;
+                if (sortKey === 'name') { va = a.name; vb = b.name; return sortDir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va); }
+                if (sortKey === 'line') { va = a.line_coverage; vb = b.line_coverage; }
+                else if (sortKey === 'branch') { va = taux(a.branch_covered, a.branch_missed); vb = taux(b.branch_covered, b.branch_missed); }
+                else if (sortKey === 'lines') { va = (a.line_covered || 0) + (a.line_missed || 0); vb = (b.line_covered || 0) + (b.line_missed || 0); }
+                return sortDir === 'asc' ? va - vb : vb - va;
+            });
+
+            if (top > 0) modules = modules.slice(0, top);
+
+            if (modules.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--success);">${opts.emptyMsg || 'No matching modules'}</td></tr>`;
+                document.getElementById(`${prefix}Count`).textContent = '';
+                return;
+            }
+
+            tbody.innerHTML = modules.map(m => {
+                const shortName = shortModuleName(m.name);
+                const uid = prefix === 'low' ? `low-${m.id}` : m.id;
+                const lcClass = prefix === 'low' ? (m.line_coverage < 50 ? 'low-coverage' : '') : (m.line_coverage < 70 ? 'low-coverage' : '');
+                return `
+                    <tr id="module-${uid}" class="module-row ${lcClass}" onclick="toggleModuleForRow('${m.id}', '${uid}')">
+                        <td><span id="icon-${uid}" class="expand-icon">&#9654;</span></td>
+                        <td class="module-name"><a href="detail.html?type=module&module=${escapeHTML(m.id)}" onclick="event.stopPropagation()" style="color: inherit; text-decoration: none; border-bottom: 1px dashed var(--text-muted); padding-bottom: 1px;">${escapeHTML(shortName)}</a></td>
+                        <td><span class="coverage-text ${getStatusClass(m.line_coverage)}">${m.line_coverage}%</span></td>
+                        <td>${covCounts(m.line_covered, m.line_missed)}</td>
+                        <td><span class="coverage-text ${covClass(m.branch_covered, m.branch_missed)}">${covPct(m.branch_covered, m.branch_missed)}</span></td>
+                        <td>${covCounts(m.branch_covered, m.branch_missed)}</td>
+                    </tr>`;
+            }).join('');
+
+            const countEl = document.getElementById(`${prefix}Count`);
+            if (prefix === 'low') {
+                const total = dashboardData.modules.filter(m => m.line_coverage < 50).length;
+                countEl.textContent = `Showing ${modules.length} of ${total} modules`;
+            } else {
+                countEl.textContent = `Showing ${modules.length} of ${dashboardData.modules.length} modules`;
+            }
+        }
+
+        function applyFilters() { applyModuleTable('filter'); }
+        function renderLowCoverage() { applyModuleTable('low', { preFilter: m => m.line_coverage < 50, emptyMsg: 'All modules have coverage above 50%' }); }
+
+        function resetFilters() {
+            document.getElementById('filterSearch').value = '';
+            document.getElementById('filterSort').value = 'line-desc';
+            document.getElementById('filterLineMin').value = '';
+            document.getElementById('filterLineMax').value = '';
+            document.getElementById('filterBranchMin').value = '';
+            document.getElementById('filterBranchMax').value = '';
+            document.getElementById('filterTop').value = '0';
+            applyFilters();
+        }
+
+        function resetLowFilters() {
+            document.getElementById('lowSearch').value = '';
+            document.getElementById('lowSort').value = 'line-asc';
+            document.getElementById('lowLineMin').value = '';
+            document.getElementById('lowLineMax').value = '';
+            document.getElementById('lowTop').value = '0';
+            renderLowCoverage();
+        }
+
+        async function loadData() {
+            try {
+                const response = await fetch('/api/dashboard');
+                if (!response.ok) throw new Error('Failed to load coverage data');
+                dashboardData = await response.json();
+
+                document.getElementById('loadingOverlay').style.display = 'none';
+                document.getElementById('lastUpdate').textContent = dashboardData.project.generated_at;
+
+                renderSummary(dashboardData);
+                renderLineChart(dashboardData);
+                renderBranchChart(dashboardData);
+                renderEvolutionChart({ historical_builds: (dashboardData.historical_builds_real || dashboardData.historical_builds || []).slice(-20) });
+                renderDetailTable(dashboardData);
+                renderLowCoverage();
+
+                fetch('/api/all-packages').then(r => r.json()).then(d => { dashboardData.packages = d.packages || []; });
+                fetch('/api/all-methods').then(r => r.json()).then(d => { dashboardData.methods = d.methods || []; });
+            } catch (error) {
+                console.error('Error loading data:', error);
+                document.getElementById('loadingOverlay').innerHTML = `
+                    <h2 style="color: var(--danger);">Error Loading Data</h2>
+                    <p style="color: var(--text-secondary);">Please run: python3 extract_coverage.py && python3 server.py</p>
+                    <p style="color: var(--text-secondary);">${escapeHTML(error.message)}</p>
+                `;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            loadBuilds();
+
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey && e.key === 'k') {
+                    e.preventDefault();
+                    const active = document.querySelector('.section.active');
+                    if (active) {
+                        const searchInput = active.querySelector('input[type="text"]');
+                        if (searchInput) searchInput.focus();
+                    }
+                }
+                if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+                    const sections = ['graphs', 'detail', 'low-coverage', 'build-diff'];
+                    const idx = parseInt(e.key) - 1;
+                    if (idx >= 0 && idx < sections.length && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+                        const btn = document.querySelector(`[data-section="${sections[idx]}"]`);
+                        if (btn) switchSection(sections[idx], btn);
+                    }
+                }
+            });
+        });
+
+        // --- Build-to-Build Diff ---
+
+        let diffBuilds = [];
+        let latestDiffData = null;
+
+        function fmt(v) {
+            return v === null || v === undefined ? '' : v.toFixed(2);
+        }
+
+        function diffClass(delta) {
+            if (delta === null || delta === undefined) return '';
+            if (delta > 0.01) return 'up';
+            if (delta < -0.01) return 'down';
+            return 'flat';
+        }
+
+        function deltaSign(delta) {
+            if (delta === null || delta === undefined) return '';
+            if (delta > 0.01) return '▲';
+            if (delta < -0.01) return '▼';
+            return '•';
+        }
+
+        function deltaPill(delta) {
+            if (delta === null || delta === undefined) return '<span class="delta-pill flat">—</span>';
+            const cls = diffClass(delta);
+            const sign = delta > 0 ? '+' : '';
+            return `<span class="delta-pill ${cls}"><span class="diff-arrow">${deltaSign(delta)}</span>${sign}${fmt(delta)} pp</span>`;
+        }
+
+        function miniBars(from, to) {
+            const clamp = v => Math.max(0, Math.min(100, v || 0));
+            const up = (to || 0) > (from || 0);
+            const color = up ? '#22c55e' : (from || 0) > (to || 0) ? '#f87171' : 'var(--coverage-medium)';
+            return `<div class="mini-bar">
+                <span class="bar"><span style="width:${clamp(from)}%; background:var(--coverage-medium);"></span></span>
+                <span class="bar"><span style="width:${clamp(to)}%; background:${color};"></span></span>
+            </div>`;
+        }
+
+        function buildOptions(select, builds, selected, currentId) {
+            const real = builds.filter(b => b.source !== 'mock');
+            select.innerHTML = '';
+            const groups = [
+                ['Real builds', real],
+            ];
+            for (const [label, list] of groups) {
+                if (!list.length) continue;
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = label;
+                for (const b of list) {
+                    const opt = document.createElement('option');
+                    opt.value = b.id;
+                    const suffix = b.id === currentId ? '  (current)' : '';
+                    opt.textContent = `${b.id}  (${b.date})${suffix}`;
+                    if (b.id === selected) opt.selected = true;
+                    optgroup.appendChild(opt);
+                }
+                select.appendChild(optgroup);
+            }
+        }
+
+        async function loadBuilds() {
+            try {
+                const resp = await fetch('/api/builds');
+                if (!resp.ok) throw new Error('Failed to load builds');
+                diffBuilds = (await resp.json()).builds || [];
+                const realBuilds = diffBuilds.filter(b => b.source !== 'mock');
+                const fromSel = document.getElementById('diffFrom');
+                const toSel = document.getElementById('diffTo');
+                const exportCsv = document.getElementById('diffExportCsv');
+                const exportPdf = document.getElementById('diffExportPdf');
+                if (realBuilds.length < 2) {
+                    fromSel.innerHTML = '';
+                    toSel.innerHTML = '';
+                    exportCsv.disabled = true;
+                    exportPdf.disabled = true;
+                    latestDiffData = null;
+                    document.getElementById('diffResult').innerHTML =
+                        `<p style="color: var(--text-secondary); padding: 16px;">Only ${realBuilds.length ? 'one scan build exists' : 'no scan builds exist'} yet. Re-run <code>extract_coverage.py</code> after the JaCoCo XML data changes to create the next build (build-${realBuilds.length}) and enable the diff.</p>`;
+                    return;
+                }
+                exportCsv.disabled = false;
+                exportPdf.disabled = false;
+                const currentId = realBuilds[realBuilds.length - 1].id;
+                let fromVal = fromSel.value;
+                let toVal = toSel.value;
+                if (!fromVal) {
+                    fromVal = realBuilds[realBuilds.length - 2].id;
+                    toVal = currentId;
+                }
+                buildOptions(fromSel, diffBuilds, fromVal, currentId);
+                buildOptions(toSel, diffBuilds, toVal, currentId);
+                runDiff();
+            } catch (e) {
+                document.getElementById('diffResult').innerHTML =
+                    `<p style="color: var(--danger); padding: 16px;">Error: ${e.message}</p>`;
+            }
+        }
+
+        function deltaCell(from, to) {
+            return deltaPill(to - from);
+        }
+
+        async function runDiff() {
+            const fromSel = document.getElementById('diffFrom');
+            const toSel = document.getElementById('diffTo');
+            const result = document.getElementById('diffResult');
+            const from = fromSel.value;
+            const to = toSel.value;
+            if (!from || !to || from === to) {
+                latestDiffData = null;
+                result.innerHTML = '<p style="color: var(--text-secondary); padding: 16px;">Select two different builds to compare.</p>';
+                return;
+            }
+            const top = document.getElementById('diffTop').value;
+            result.innerHTML = '<p style="color: var(--text-secondary); padding: 16px;">Loading diff...</p>';
+            latestDiffData = null;
+            try {
+                const resp = await fetch(`/api/diff?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&top=${top}&top_packages=${top}`);
+                if (!resp.ok) {
+                    const err = await resp.text();
+                    throw new Error(err || 'Failed to compute diff');
+                }
+                const data = await resp.json();
+                renderDiff(data);
+            } catch (e) {
+                latestDiffData = null;
+                result.innerHTML = `<p style="color: var(--danger); padding: 16px;">Error: ${e.message}</p>`;
+            }
+        }
+
+        function renderDiff(data) {
+            latestDiffData = data;
+            const s = data.summary;
+            const html = [];
+            const lineCls = diffClass(s.line_delta);
+            const branchCls = diffClass(s.branch_delta);
+
+            html.push(`<div class="summary-grid">`);
+            html.push(`<div class="summary-card diff-summary ${lineCls}"><div class="label">Line Coverage</div><div class="value diff-pair ${lineCls}"><span>${fmt(s.line_coverage_from)}%</span><span class="pair-arrow">→</span><span>${fmt(s.line_coverage_to)}%</span></div><div class="label">${deltaPill(s.line_delta)}</div></div>`);
+            html.push(`<div class="summary-card diff-summary ${branchCls}"><div class="label">Branch Coverage</div><div class="value diff-pair ${branchCls}"><span>${fmt(s.branch_coverage_from)}%</span><span class="pair-arrow">→</span><span>${fmt(s.branch_coverage_to)}%</span></div><div class="label">${deltaPill(s.branch_delta)}</div></div>`);
+            html.push(`<div class="summary-card diff-summary up"><div class="label">Methods Improved</div><div class="value diff-up">${data.counts.improved}</div><div class="label"><span class="badge badge-green">▲ improved</span></div></div>`);
+            html.push(`<div class="summary-card diff-summary down"><div class="label">Methods Regressed</div><div class="value diff-down">${data.counts.regressed}</div><div class="label"><span class="badge badge-red">▼ regressed</span></div></div>`);
+            html.push(`</div>`);
+
+            html.push(`<div class="diff-route">`);
+            html.push(`<span class="route-label">Comparing</span>`);
+            html.push(`<span class="chip from-chip">${data.from_build.id}</span>`);
+            html.push(`<span class="route-label">${data.from_build.date}</span>`);
+            html.push(`<span class="route-arrow">→</span>`);
+            html.push(`<span class="chip to-chip">${data.to_build.id}</span>`);
+            html.push(`<span class="route-label">${data.to_build.date}</span>`);
+            html.push(`<span class="badge badge-blue" style="margin-left:auto;">${data.counts.modules_changed} modules changed</span>`);
+            html.push(`<span class="badge badge-purple">${data.counts.packages_changed} packages changed</span>`);
+            html.push(`<span class="badge ${data.counts.newly_covered > 0 ? 'badge-green' : 'badge-gray'}">${data.counts.newly_covered} newly covered</span>`);
+            html.push(`</div>`);
+
+            html.push(`<div class="diff-card"><h2><span class="card-title">Modules changed</span><span class="badge badge-gray">${data.counts.modules_changed} / ${data.modules.length}</span></h2>`);
+            html.push(`<div class="table-scroll"><table><thead><tr><th>Module</th><th>Line % (from)</th><th>Line % (to)</th><th>Coverage</th><th>Line Δ</th><th>Branch Δ</th></tr></thead><tbody>`);
+            for (const m of data.modules.slice(0, 100)) {
+                const delta = m.line_coverage_to - m.line_coverage_from;
+                const cls = diffClass(delta) === 'up' ? 'diffrow-up' : diffClass(delta) === 'down' ? 'diffrow-down' : 'diffrow-flat';
+                html.push(`<tr class="${cls}"><td>${m.module_name}</td><td>${fmt(m.line_coverage_from)}%</td><td>${fmt(m.line_coverage_to)}%</td><td>${miniBars(m.line_coverage_from, m.line_coverage_to)}</td><td>${deltaCell(m.line_coverage_from, m.line_coverage_to)}</td><td>${deltaCell(m.branch_coverage_from, m.branch_coverage_to)}</td></tr>`);
+            }
+            html.push(`</tbody></table></div></div>`);
+
+            html.push(`<div class="diff-card"><h2><span class="card-title">Packages changed</span><span class="badge badge-gray">${data.counts.packages_changed}</span></h2>`);
+            html.push(`<div class="table-scroll"><table><thead><tr><th>Module</th><th>Package</th><th>Line % (from)</th><th>Line % (to)</th><th>Coverage</th><th>Line Δ</th></tr></thead><tbody>`);
+            for (const p of data.packages.slice(0, 100)) {
+                const delta = p.line_coverage_to - p.line_coverage_from;
+                const cls = diffClass(delta) === 'up' ? 'diffrow-up' : diffClass(delta) === 'down' ? 'diffrow-down' : 'diffrow-flat';
+                html.push(`<tr class="${cls}"><td>${p.module_name}</td><td>${p.package_name}</td><td>${fmt(p.line_coverage_from)}%</td><td>${fmt(p.line_coverage_to)}%</td><td>${miniBars(p.line_coverage_from, p.line_coverage_to)}</td><td>${deltaCell(p.line_coverage_from, p.line_coverage_to)}</td></tr>`);
+            }
+            html.push(`</tbody></table></div></div>`);
+
+            if (!data.has_method_history) {
+                html.push(`<div class="diff-card"><h2><span class="card-title">Method-level history</span></h2><div class="diff-hint">No method-level history stored for these builds.</div></div>`);
+            } else {
+                const sections = [
+                    { key: 'newly_covered', label: 'Newly Covered', badge: 'badge-green', icon: '✓', row: 'diffrow-up', showDelta: true },
+                    { key: 'improved', label: 'Improved', badge: 'badge-green', icon: '▲', row: 'diffrow-up', showDelta: true },
+                    { key: 'regressed', label: 'Regressed', badge: 'badge-red', icon: '▼', row: 'diffrow-down', showDelta: true },
+                    { key: 'still_uncovered', label: 'Still Uncovered', badge: 'badge-gray', icon: '•', row: 'diffrow-flat', showDelta: false },
+                    { key: 'newly_added', label: 'Newly Added', badge: 'badge-blue', icon: '✚', row: 'diffrow-new', showDelta: true },
+                    { key: 'removed', label: 'Removed', badge: 'badge-purple', icon: '✕', row: 'diffrow-removed', showDelta: true },
+                ];
+                for (const sec of sections) {
+                    const rows = data.methods[sec.key] || [];
+                    const count = data.counts[sec.key] || 0;
+                    html.push(`<div class="diff-card"><h2><span class="card-title">${sec.label}</span><span class="badge ${sec.badge}">${sec.icon} ${count}</span></h2>`);
+                    if (!rows.length) {
+                        html.push(`<div class="diff-hint">None in this range.</div></div>`);
+                        continue;
+                    }
+                    html.push(`<div class="table-scroll"><table><thead><tr><th>Method</th><th>Line</th><th>L% (from)</th><th>L% (to)</th><th>Δ</th></tr></thead><tbody>`);
+                    for (const m of rows) {
+                        const delta = sec.showDelta ? deltaPill(m.line_delta) : '';
+                        html.push(`<tr class="${sec.row}"><td>${m.class_name}.${m.method_name}</td><td>${m.method_line}</td><td>${fmt(m.line_coverage_from)}%</td><td>${fmt(m.line_coverage_to)}%</td><td>${delta}</td></tr>`);
+                    }
+                    html.push(`</tbody></table></div></div>`);
+                }
+            }
+
+            document.getElementById('diffResult').innerHTML = html.join('');
+        }
+
+
+        // --- Export functionality ---
+
+        function getDateString() {
+            const d = new Date();
+            return d.getFullYear() + '-' +
+                String(d.getMonth() + 1).padStart(2, '0') + '-' +
+                String(d.getDate()).padStart(2, '0');
+        }
+
+        function triggerDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 100);
+        }
+
+        function toggleExportMenu() {
+            const dd = document.getElementById('exportDropdown');
+            const isOpen = dd.classList.contains('open');
+            dd.classList.toggle('open');
+            const btn = dd.querySelector('.export-btn');
+            btn.setAttribute('aria-expanded', !isOpen);
+        }
+
+        document.addEventListener('click', function(e) {
+            const dd = document.getElementById('exportDropdown');
+            if (dd && !dd.contains(e.target)) {
+                dd.classList.remove('open');
+                dd.querySelector('.export-btn').setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                const dd = document.getElementById('exportDropdown');
+                if (dd) {
+                    dd.classList.remove('open');
+                    dd.querySelector('.export-btn').setAttribute('aria-expanded', 'false');
+                }
+            }
+        });
+
+        function exportCSV() {
+            if (!dashboardData) {
+                alert('No data loaded. Please wait for the dashboard to finish loading.');
+                return;
+            }
+
+            const rows = [];
+            rows.push([
+                'Module ID', 'Module Name',
+                'Line Coverage %', 'Line Covered', 'Line Missed', 'Line Total',
+                'Branch Coverage %', 'Branch Covered', 'Branch Missed', 'Branch Total',
+                'Instruction Coverage %', 'Complexity Coverage %'
+            ].join(','));
+
+            for (const mod of dashboardData.modules) {
+                const lineTotal = (mod.line_covered || 0) + (mod.line_missed || 0);
+                const branchTotal = (mod.branch_covered || 0) + (mod.branch_missed || 0);
+                rows.push([
+                    escapeCSV(mod.id),
+                    escapeCSV(mod.name),
+                    mod.line_coverage ?? '',
+                    mod.line_covered ?? '',
+                    mod.line_missed ?? '',
+                    lineTotal,
+                    mod.branch_coverage ?? '',
+                    mod.branch_covered ?? '',
+                    mod.branch_missed ?? '',
+                    branchTotal,
+                    mod.instruction_coverage ?? '',
+                    mod.complexity_coverage ?? ''
+                ].join(','));
+            }
+
+            rows.push('');
+            rows.push('Summary');
+            const s = dashboardData.summary;
+            rows.push(`Total Modules,${s.total_modules}`);
+            rows.push(`Total Packages,${s.total_packages}`);
+            rows.push(`Effective Line Coverage %,${s.effective_line_coverage}`);
+            rows.push(`Effective Branch Coverage %,${s.effective_branch_coverage}`);
+            rows.push(`Raw Line Coverage %,${s.total_line_coverage}`);
+            rows.push(`Raw Branch Coverage %,${s.total_branch_coverage}`);
+            rows.push(`Line Covered,${s.total_line_covered}`);
+            rows.push(`Line Missed,${s.total_line_missed}`);
+            rows.push(`Branch Covered,${s.total_branch_covered}`);
+            rows.push(`Branch Missed,${s.total_branch_missed}`);
+            rows.push('');
+            rows.push(`Project,${escapeCSV(dashboardData.project.name)}`);
+            rows.push(`Initiative,${escapeCSV(dashboardData.project.initiative)}`);
+            rows.push(`Generated At,${escapeCSV(dashboardData.project.generated_at)}`);
+            rows.push(`Export Date,${new Date().toISOString()}`);
+
+            if (dashboardData.historical_builds && dashboardData.historical_builds.length > 0) {
+                rows.push('');
+                rows.push('Build History');
+                rows.push('Build ID,Date,Module ID,Module Name,Line Coverage %,Branch Coverage %');
+                for (const build of dashboardData.historical_builds) {
+                    for (const mod of build.modules) {
+                        rows.push([
+                            escapeCSV(build.id),
+                            escapeCSV(build.date),
+                            escapeCSV(mod.id),
+                            escapeCSV(mod.name),
+                            mod.line_coverage ?? '',
+                            mod.branch_coverage ?? ''
+                        ].join(','));
+                    }
+                }
+            }
+
+            const csvContent = rows.join('\n');
+            const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+            triggerDownload(blob, `coverage-report-${getDateString()}.csv`);
+            closeExportMenu();
+        }
+
+        function escapeCSV(val) {
+            if (val == null) return '';
+            const str = String(val);
+            if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+                return '"' + str.replace(/"/g, '""') + '"';
+            }
+            return str;
+        }
+
+        function exportJSON() {
+            if (!dashboardData) {
+                alert('No data loaded. Please wait for the dashboard to finish loading.');
+                return;
+            }
+
+            const summary = dashboardData.summary;
+            const modules = dashboardData.modules;
+            const builds = dashboardData.historical_builds || [];
+
+            const lowestModules = modules
+                .filter(m => m.line_coverage < 50 || m.branch_coverage < 50)
+                .map(m => ({
+                    id: m.id,
+                    name: m.name,
+                    line_coverage: m.line_coverage,
+                    branch_coverage: m.branch_coverage
+                }));
+
+            let trendSummary = null;
+            if (builds.length >= 2) {
+                const first = builds[0];
+                const last = builds[builds.length - 1];
+                const firstAvgLine = first.modules.reduce((s, m) => s + m.line_coverage, 0) / (first.modules.length || 1);
+                const lastAvgLine = last.modules.reduce((s, m) => s + m.line_coverage, 0) / (last.modules.length || 1);
+                const firstAvgBranch = first.modules.reduce((s, m) => s + m.branch_coverage, 0) / (first.modules.length || 1);
+                const lastAvgBranch = last.modules.reduce((s, m) => s + m.branch_coverage, 0) / (last.modules.length || 1);
+                trendSummary = {
+                    first_build: { id: first.id, date: first.date },
+                    last_build: { id: last.id, date: last.date },
+                    line_coverage_change: Math.round((lastAvgLine - firstAvgLine) * 100) / 100,
+                    branch_coverage_change: Math.round((lastAvgBranch - firstAvgBranch) * 100) / 100,
+                };
+            }
+
+            const exportData = {
+                metadata: {
+                    export_timestamp: new Date().toISOString(),
+                    project_name: dashboardData.project.name,
+                    initiative: dashboardData.project.initiative,
+                    generated_at: dashboardData.project.generated_at,
+                    total_modules: summary.total_modules,
+                    total_packages: summary.total_packages,
+                },
+                coverage_summary: {
+                    effective: {
+                        line_coverage: summary.effective_line_coverage,
+                        branch_coverage: summary.effective_branch_coverage,
+                        line_covered: summary.effective_line_covered,
+                        line_missed: summary.effective_line_missed,
+                        branch_covered: summary.effective_branch_covered,
+                        branch_missed: summary.effective_branch_missed,
+                    },
+                    raw: {
+                        line_coverage: summary.total_line_coverage,
+                        branch_coverage: summary.total_branch_coverage,
+                        line_covered: summary.total_line_covered,
+                        line_missed: summary.total_line_missed,
+                        branch_covered: summary.total_branch_covered,
+                        branch_missed: summary.total_branch_missed,
+                    },
+                },
+                modules: modules.map(m => ({
+                    id: m.id,
+                    name: m.name,
+                    line_coverage: m.line_coverage,
+                    branch_coverage: m.branch_coverage,
+                    line_covered: m.line_covered,
+                    line_missed: m.line_missed,
+                    branch_covered: m.branch_covered,
+                    branch_missed: m.branch_missed,
+                    instruction_coverage: m.instruction_coverage,
+                    complexity_coverage: m.complexity_coverage,
+                })),
+                lowest_coverage_modules: lowestModules,
+                trend_summary: trendSummary,
+                historical_builds: builds.map(b => ({
+                    id: b.id,
+                    date: b.date,
+                    modules: b.modules.map(m => ({
+                        id: m.id,
+                        name: m.name,
+                        line_coverage: m.line_coverage,
+                        branch_coverage: m.branch_coverage,
+                        line_covered: m.line_covered,
+                        line_missed: m.line_missed,
+                        branch_covered: m.branch_covered,
+                        branch_missed: m.branch_missed,
+                    })),
+                })),
+            };
+
+            const jsonStr = JSON.stringify(exportData, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+            triggerDownload(blob, `coverage-report-${getDateString()}.json`);
+            closeExportMenu();
+        }
+
+        async function exportPDF() {
+            if (!dashboardData) {
+                alert('No data loaded. Please wait for the dashboard to finish loading.');
+                return;
+            }
+
+            const pdfBtn = document.getElementById('exportPdfBtn');
+            pdfBtn.disabled = true;
+            pdfBtn.innerHTML = '<span class="icon">&#8987;</span> Generating PDF...';
+
+            try {
+                const resp = await fetch('/api/report');
+                if (!resp.ok) throw new Error('Server returned ' + resp.status);
+                const blob = await resp.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'coverage-report-' + getDateString() + '.pdf';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 10000);
+                pdfBtn.disabled = false;
+                pdfBtn.innerHTML = '<span class="icon">&#128196;</span> Export PDF';
+                closeExportMenu();
+            } catch (err) {
+                console.error('PDF generation failed:', err);
+                pdfBtn.disabled = false;
+                pdfBtn.innerHTML = '<span class="icon">&#128196;</span> Export PDF';
+                alert('PDF generation failed: ' + err.message);
+            }
+        }
+
+        // --- Build-to-Build Diff export ---
+
+        const DIFF_METHOD_SECTIONS = [
+            'newly_covered', 'improved', 'regressed', 'still_uncovered', 'newly_added', 'removed',
+        ];
+
+        function diffFmtPct(v) {
+            if (v === null || v === undefined) return '';
+            return Number(v).toFixed(2);
+        }
+
+        function diffTitle(key) {
+            return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        }
+
+        function exportDiffCSV() {
+            if (!latestDiffData) {
+                alert('No diff computed yet. Select two builds and run the comparison first.');
+                return;
+            }
+            const data = latestDiffData;
+            const fb = data.from_build;
+            const tb = data.to_build;
+            const s = data.summary;
+            const rows = [];
+
+            function addRow(...cells) {
+                rows.push(cells.map(escapeCSV).join(','));
+            }
+
+            function addSection(title) {
+                rows.push('');
+                rows.push(title);
+            }
+
+            addSection('Builds');
+            addRow('From Build', 'From Date', 'To Build', 'To Date');
+            addRow(fb.id, fb.date, tb.id, tb.date);
+
+            addSection('Summary');
+            addRow('Metric', 'From', 'To', 'Delta');
+            addRow('Line Coverage %', diffFmtPct(s.line_coverage_from), diffFmtPct(s.line_coverage_to), diffFmtPct(s.line_delta));
+            addRow('Branch Coverage %', diffFmtPct(s.branch_coverage_from), diffFmtPct(s.branch_coverage_to), diffFmtPct(s.branch_delta));
+            addRow('Lines Covered', s.line_covered_from, s.line_covered_to, s.line_covered_to - s.line_covered_from);
+            addRow('Lines Missed', s.line_missed_from, s.line_missed_to, s.line_missed_to - s.line_missed_from);
+            addRow('Branches Covered', s.branch_covered_from, s.branch_covered_to, s.branch_covered_to - s.branch_covered_from);
+            addRow('Branches Missed', s.branch_missed_from, s.branch_missed_to, s.branch_missed_to - s.branch_missed_from);
+
+            addSection('Change Counts');
+            addRow('Category', 'Count');
+            for (const key of DIFF_METHOD_SECTIONS) {
+                addRow(diffTitle(key), data.counts[key]);
+            }
+            addRow('Modules Changed', data.counts.modules_changed);
+            addRow('Packages Changed', data.counts.packages_changed);
+
+            addSection('Modules');
+            addRow('Module ID', 'Module Name', 'Line % (from)', 'Line % (to)', 'Line Delta',
+                'Branch % (from)', 'Branch % (to)', 'Branch Delta',
+                'Covered (from)', 'Missed (from)', 'Covered (to)', 'Missed (to)');
+            for (const m of data.modules) {
+                addRow(m.module_id, m.module_name,
+                    diffFmtPct(m.line_coverage_from), diffFmtPct(m.line_coverage_to), diffFmtPct(m.line_delta),
+                    diffFmtPct(m.branch_coverage_from), diffFmtPct(m.branch_coverage_to), diffFmtPct(m.branch_delta),
+                    m.line_covered_from, m.line_missed_from, m.line_covered_to, m.line_missed_to);
+            }
+
+            addSection('Packages');
+            addRow('Module ID', 'Module Name', 'Package Name',
+                'Line % (from)', 'Line % (to)', 'Line Delta',
+                'Covered (from)', 'Missed (from)', 'Covered (to)', 'Missed (to)');
+            for (const p of data.packages) {
+                addRow(p.module_id, p.module_name, p.package_name,
+                    diffFmtPct(p.line_coverage_from), diffFmtPct(p.line_coverage_to), diffFmtPct(p.line_delta),
+                    p.line_covered_from, p.line_missed_from, p.line_covered_to, p.line_missed_to);
+            }
+
+            if (data.has_method_history) {
+                const headers = ['Module ID', 'Module Name', 'Package Name', 'Method', 'Line',
+                    'L% (from)', 'L% (to)', 'Delta',
+                    'Covered (from)', 'Missed (from)', 'Covered (to)', 'Missed (to)'];
+                for (const key of DIFF_METHOD_SECTIONS) {
+                    addSection(`Methods - ${diffTitle(key)} (${data.counts[key]})`);
+                    addRow(...headers);
+                    for (const m of (data.methods[key] || [])) {
+                        addRow(m.module_id, m.module_name, m.package_name,
+                            `${m.class_name}.${m.method_name}`, m.method_line,
+                            diffFmtPct(m.line_coverage_from), diffFmtPct(m.line_coverage_to), diffFmtPct(m.line_delta),
+                            m.line_covered_from, m.line_missed_from, m.line_covered_to, m.line_missed_to);
+                    }
+                }
+            } else {
+                addSection('Methods');
+                addRow('No method-level history stored for these builds.');
+            }
+
+            const csvContent = rows.join('\n');
+            const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+            triggerDownload(blob, `build-diff-${fb.id}-${tb.id}-${getDateString()}.csv`);
+        }
+
+        async function exportDiffPDF() {
+            const fromSel = document.getElementById('diffFrom');
+            const toSel = document.getElementById('diffTo');
+            const from = fromSel.value;
+            const to = toSel.value;
+            if (!from || !to || from === to) {
+                alert('Select two different builds to compare first.');
+                return;
+            }
+            const btn = document.getElementById('diffExportPdf');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="icon">&#8987;</span> Generating PDF...';
+            const top = document.getElementById('diffTop').value;
+            try {
+                const resp = await fetch(`/api/diff/report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&top=${top}&top_packages=${top}`);
+                if (!resp.ok) {
+                    const err = await resp.text();
+                    throw new Error(err || ('Server returned ' + resp.status));
+                }
+                const blob = await resp.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'build-diff-' + from + '-' + to + '-' + getDateString() + '.pdf';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 10000);
+            } catch (err) {
+                alert('PDF generation failed: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        }
+
+        function closeExportMenu() {
+            const dd = document.getElementById('exportDropdown');
+            if (dd) {
+                dd.classList.remove('open');
+                dd.querySelector('.export-btn').setAttribute('aria-expanded', 'false');
+            }
+        }
+    </script>
+</body>
+</html>
